@@ -11,6 +11,7 @@ const FitExercises = (() => {
     ["Flexão na parede", "Força", "Em pé", "Parede", "Peito e braços", "Com as mãos na parede, dobre os braços aproximando o peito. Empurre a parede para voltar.", "reps", 8],
     ["Elevação de calcanhares", "Força", "Em pé", "Cadeira", "Panturrilhas", "Use o encosto para apoio. Suba os calcanhares e desça devagar.", "reps", 10],
     ["Ponte de quadril", "Força", "Deitado", "Colchonete", "Glúteos", "Deite de costas com joelhos dobrados. Eleve o quadril suavemente e retorne.", "reps", 8],
+    ["Extensão de quadril em pé", "Força", "Em pé", "Cadeira", "Glúteos", "Com apoio firme, leve uma perna levemente para trás sem arquear a lombar. Volte devagar. A carga e a amplitude diferem da ponte.", "reps", 8],
     ["Extensão de joelho", "Força", "Sentado", "Cadeira", "Coxas", "Estenda um joelho até onde for confortável. Volte e alterne a perna.", "reps", 8],
     ["Marcha no lugar", "Cardio", "Em pé", "", "Pernas", "Marche em ritmo confortável. Mantenha os pés próximos ao chão.", "time", 30],
     ["Passos laterais", "Cardio", "Em pé", "", "Pernas", "Dê um passo para o lado, aproxime os pés e repita na direção oposta.", "time", 30],
@@ -38,7 +39,7 @@ const FitExercises = (() => {
     ["Passos para trás", "Aquecimento", "Em pé", "", "Pernas", "Toque um pé para trás, volte ao centro e alterne. Faça devagar.", "time", 20],
     ["Movimento alternado de braços", "Aquecimento", "Sentado", "Cadeira", "Ombros e braços", "Balance os braços alternadamente em amplitude confortável, com pés apoiados.", "time", 20]
   ].map(([name, category, position, equipment, muscles, description, type, amount]) => ({
-    exercise: { name, description, type, sets: 2, reps: type === "reps" ? amount : null, duration: type === "time" ? amount : null },
+    exercise: { id: "fit-catalog-" + name.toLowerCase().normalize("NFD").replace(/[^a-z ]/g, "").replaceAll(" ", "-"), name, description, type, sets: 2, reps: type === "reps" ? amount : null, duration: type === "time" ? amount : null },
     meta: { category, position, equipment, muscles, difficulty: "Iniciante", impact: "Baixo", jumps: false }
   }));
 
@@ -59,6 +60,8 @@ const FitExercises = (() => {
   $("addExerciseBtn").after(mode.wrapper, q.wrapper, filters);
 
   const fields = {
+    motion: Fit.selectField("Padrão de movimento", ["", ...FitAlternatives.patterns]),
+    goal: Fit.selectField("Objetivo", ["", ...FitAlternatives.goals]),
     category: Fit.selectField("Categoria", ["", ...categories]),
     difficulty: Fit.selectField("Dificuldade", ["", ...difficulties]),
     position: Fit.selectField("Posição", ["", ...positions]),
@@ -69,8 +72,15 @@ const FitExercises = (() => {
   };
   fields.jumps.input.type = "checkbox";
   const alternativeFields = [1, 2].map(index => Fit.selectField("Alternativa " + index, [""]));
+  const groups = FitAlternatives.groups.map(name => {
+    const field = Fit.field(name, el("input"));
+    field.input.type = "checkbox";
+    return [name, field];
+  });
+  const groupSelector = el("details");
+  groupSelector.append(el("summary", "Grupos musculares"), ...groups.map(([, field]) => field.wrapper));
   const exerciseSubmit = exerciseForm.querySelector('button[type="submit"]');
-  exerciseSubmit.before(...Object.values(fields).map(item => item.wrapper), ...alternativeFields.map(item => item.wrapper));
+  exerciseSubmit.before(...Object.values(fields).map(item => item.wrapper), groupSelector, ...alternativeFields.map(item => item.wrapper));
 
   const previousOpen = openExercise;
   openExercise = function (exercise) {
@@ -82,7 +92,8 @@ const FitExercises = (() => {
         if (loaded && request === mediaEditRequest) exerciseSubmit.disabled = false;
       });
     }
-    const config = exercise ? Fit.config(exercise.id) : defaults;
+    const config = exercise ? FitAlternatives.traits(exercise, Fit.config(exercise.id)) : defaults;
+    for (const [name, field] of groups) field.input.checked = config.groups?.includes(name) || false;
     for (const [key, item] of Object.entries(fields)) {
       if (key === "jumps") item.input.checked = Boolean(config.jumps);
       else item.input.value = config[key] ?? "";
@@ -109,6 +120,7 @@ const FitExercises = (() => {
       duration: type === "time" ? amount : null, reps: type === "reps" ? amount : null };
     const config = Object.fromEntries(Object.entries(fields).map(([key, item]) => [key, item.input.value]));
     config.jumps = fields.jumps.input.checked;
+    config.groups = groups.flatMap(([name, field]) => field.input.checked ? [name] : []);
     config.rest = config.rest === "" ? null : Number(config.rest);
     config.alternatives = [...new Set(alternativeFields.map(item => item.input.value).filter(Boolean))];
     const link = mediaLinkInput.value.trim();
@@ -136,39 +148,83 @@ const FitExercises = (() => {
     return item.type === "time" ? `${item.sets} × ${item.duration} s` : `${item.sets} × ${item.reps} rep.`;
   }
 
-  async function remove(item) {
+  function remove(item) {
     const affected = workouts.filter(workout => workout.exerciseIds.includes(item.id));
     const options = [["", "Remover dos treinos"], ...exercises.filter(e => e.id !== item.id && !Fit.config(e.id).archived).map(e => [e.id, e.name])];
     const substitute = Fit.selectField("Substituição", options);
-    const explanation = affected.length ? affected.map(item => item.name).join(", ") : "Nenhum treino usa este exercício.";
-    const modal = Fit.dialog("Excluir exercício", el("p", explanation), substitute.wrapper);
-    modal.append(button("Confirmar exclusão", "danger-btn", async () => {
+    const explanation = affected.length ? affected.map(workout => workout.name).join(", ") : "Nenhum treino usa este exercício.";
+    const review = el("div");
+    let revisions = new Map();
+    substitute.input.onchange = () => {
+      const replacement = exercises.find(exercise => exercise.id === substitute.input.value);
+      revisions = new Map();
+      review.replaceChildren();
+      if (!replacement) return;
+      for (const workout of affected) {
+        const relevant = el("fieldset");
+        relevant.append(el("legend", workout.name));
+        const positions = new Map();
+        revisions.set(workout.id, positions);
+        const saved = Fit.workout(workout.id).overrides || {};
+        workout.exerciseIds.forEach((id, index) => {
+          if (id !== item.id) return;
+          const key = replacement.type === "time" ? "duration" : "reps";
+          const previous = saved[index] || {};
+          const typeMatches = item.type === replacement.type;
+          const amount = Fit.inputField((key === "duration" ? "Duração (s)" : "Repetições") + " · posição " + (index + 1),
+            "number", typeMatches ? previous[key] ?? replacement[key] : replacement[key], { required: "", min: 1, max: key === "duration" ? 86400 : 10000 });
+          const sets = Fit.inputField("Séries · posição " + (index + 1), "number", previous.sets ?? replacement.sets, { required: "", min: 1, max: 100 });
+          const rest = Fit.inputField("Descanso entre séries (s) · posição " + (index + 1), "number", previous.rest ?? Fit.config(replacement.id).rest,
+            { min: 0, max: 3600, placeholder: "Padrão" });
+          positions.set(index, { [key]: amount.input, sets: sets.input, rest: rest.input });
+          relevant.append(sets.wrapper, amount.wrapper, rest.wrapper);
+        });
+        review.append(relevant);
+      }
+    };
+    const form = el("form");
+    const submit = el("button", "Confirmar exclusão", "danger-btn");
+    submit.type = "submit";
+    form.append(substitute.wrapper, review, submit);
+    const modal = Fit.dialog("Excluir exercício", el("p", explanation), form);
+    form.onsubmit = async event => {
+      event.preventDefault();
       if (!confirm("Confirma excluir este exercício da biblioteca? O histórico será preservado.")) return;
-      const replacement = exercises.find(item => item.id === substitute.input.value);
+      const replacement = exercises.find(exercise => exercise.id === substitute.input.value);
       const next = exercises.filter(e => e.id !== item.id);
       const nextWorkouts = workouts.map(workout => ({
-        ...workout,
-        exerciseIds: workout.exerciseIds.flatMap(id => id === item.id ? replacement ? [replacement.id] : [] : [id])
+        ...workout, exerciseIds: workout.exerciseIds.flatMap(id => id === item.id ? replacement ? [replacement.id] : [] : [id])
       }));
-      if (!await Fit.write(state => {
-        for (const workout of affected) {
-          const meta = Fit.workout(workout.id);
-          state.workouts[workout.id] = {
-            ...meta,
-            overrides: workout.exerciseIds.flatMap((id, i) => id === item.id ? replacement ? [{}] : [] : [meta.overrides?.[i] || {}])
-          };
-        }
-        delete state.exercise[item.id];
-        for (const config of Object.values(state.exercise)) {
-          if (config.alternatives) config.alternatives = config.alternatives.filter(id => id !== item.id);
-        }
-      }, { [KEYS.exercises]: next, [KEYS.workouts]: nextWorkouts })) return;
-      exercises = next;
-      workouts = nextWorkouts;
-      modal.close();
-      renderExercises();
-      renderWorkouts();
-    }));
+      submit.disabled = true;
+      try {
+        if (!await Fit.write(state => {
+          for (const workout of affected) {
+            const meta = Fit.workout(workout.id);
+            const overrides = workout.exerciseIds.flatMap((id, index) => {
+              if (id !== item.id) return [meta.overrides?.[index] || {}];
+              if (!replacement) return [];
+              const controls = revisions.get(workout.id).get(index);
+              return [Object.fromEntries(Object.entries(controls).filter(([, input]) => input.value !== "")
+                .map(([key, input]) => [key, input.valueAsNumber]))];
+            });
+            state.workouts[workout.id] = { ...meta, overrides };
+          }
+          delete state.exercise[item.id];
+          for (const config of Object.values(state.exercise)) {
+            if (config.alternatives) config.alternatives = config.alternatives.filter(id => id !== item.id);
+          }
+        }, { [KEYS.exercises]: next, [KEYS.workouts]: nextWorkouts })) return;
+        exercises = next;
+        workouts = nextWorkouts;
+        modal.close();
+        renderExercises();
+        renderWorkouts();
+        renderHome();
+        window.FitNotifications?.sync();
+      } finally {
+        submit.disabled = false;
+      }
+    };
   }
 
   function menu(item, metadata, explored) {
@@ -178,7 +234,7 @@ const FitExercises = (() => {
       modal.append(button("Adicionar à biblioteca", "primary-btn", async () => {
         const exercise = { ...item, id: crypto.randomUUID() };
         const next = [...exercises, exercise];
-        if (!await Fit.write(state => { state.exercise[exercise.id] = metadata; }, { [KEYS.exercises]: next })) return;
+        if (!await Fit.write(state => { state.exercise[exercise.id] = FitAlternatives.traits(item, metadata); }, { [KEYS.exercises]: next })) return;
         exercises = next;
         mode.input.value = "mine";
         q.input.value = "";
@@ -243,5 +299,5 @@ const FitExercises = (() => {
   };
 
   for (const item of [mode, q, cat, difficult, pos, impact, equipment, jumps, prefs]) item.input.addEventListener("input", renderExercises);
-  return { describe };
+  return { describe, catalog: () => library.map(({ exercise, meta }) => ({ exercise, config: meta, catalog: true })) };
 })();

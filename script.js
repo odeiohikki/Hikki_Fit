@@ -965,7 +965,11 @@ function renderHistory() {
     });
 
     for (const item of record.skipped || []) card.append(el("p", "Pulado: " + item.name, "muted"));
-    if (record.substitutions?.length) card.append(el("p", `${record.substitutions.length} substituição(ões)`, "muted"));
+    for (const swap of record.substitutions || []) {
+      const from = swap.fromName || exercises.find(item => item.id === swap.from)?.name;
+      const to = swap.toName || record.exercises.find(item => item.id === swap.to)?.name;
+      card.append(el("p", from && to ? `Substituição: ${from} → ${to}` : "Substituição registrada", "muted"));
+    }
     if (record.difficulty) card.append(el("p", record.difficulty, "muted"));
     if (record.notes) card.append(el("p", record.notes));
     list.append(card);

@@ -293,6 +293,36 @@
     }
     Fit.dialog("Evoluções do mascote", grid);
   }
+  function exerciseLimits() {
+    const current = Fit.state.profile.limits || {};
+    const fields = ["Em pé", "Sentado", "Deitado"].map(position => {
+      const field = Fit.field("Evitar: " + position, el("input"));
+      field.input.type = "checkbox";
+      field.input.checked = current.positions?.includes(position) || false;
+      return [position, field];
+    });
+    const jumps = Fit.field("Evitar saltos", el("input"));
+    jumps.input.type = "checkbox";
+    jumps.input.checked = Boolean(current.noJumps);
+    const impact = Fit.selectField("Impacto máximo", [["", "Sem filtro"], ...FitAlternatives.impactLevels], current.impact || "");
+    const level = Fit.selectField("Dificuldade máxima", [["", "Sem filtro"], ...FitAlternatives.levels], current.difficulty || "");
+    const restriction = Fit.field("Filtrar por equipamentos disponíveis", el("input"));
+    restriction.input.type = "checkbox";
+    restriction.input.checked = Array.isArray(current.equipment);
+    const available = Fit.inputField("Equipamentos disponíveis (separe por vírgulas)", "text", current.equipment?.join(", "), { maxlength: 250 });
+    const modal = Fit.dialog("Limites para substituições", ...fields.map(([, field]) => field.wrapper),
+      jumps.wrapper, impact.wrapper, level.wrapper, restriction.wrapper, available.wrapper);
+    modal.append(button("Salvar limites", "primary-btn", () => {
+      if (Fit.update(state => {
+        state.profile.limits = {
+          positions: fields.flatMap(([name, field]) => field.input.checked ? [name] : []),
+          noJumps: jumps.input.checked, impact: impact.input.value, difficulty: level.input.value,
+          equipment: restriction.input.checked ? available.input.value.split(",").map(term => term.trim()).filter(Boolean) : null
+        };
+      })) modal.close();
+    }));
+  }
+
   function profileMenu() {
     profileLinks.replaceChildren();
     if (identity) profileLinks.append(button("Minha identidade", "secondary-btn fit-setting", () => {
@@ -304,6 +334,7 @@
     for (const item of identityTools) profileLinks.append(button(item.textContent, "secondary-btn fit-setting", () => item.click()));
     profileLinks.append(button("Minha evolução", "secondary-btn fit-setting", FitMeasures.evolution));
     if (!Fit.state.settings.hideMeasures) profileLinks.append(button("Peso e medidas", "secondary-btn fit-setting", FitMeasures.open));
+    profileLinks.append(button("Limites para substituições", "secondary-btn fit-setting", exerciseLimits));
     if (achievements) profileLinks.append(button("Conquistas", "secondary-btn fit-setting", () => place(achievements, "Conquistas")));
     profileLinks.append(button("Universo Hikki", "secondary-btn fit-setting", () => {
       if (!mascot) return;

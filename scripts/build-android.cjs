@@ -1,7 +1,7 @@
 const fs=require('node:fs');const path=require('node:path');
 const root=path.resolve(__dirname,'..'), out=path.join(root,'www');
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out);
-for(const name of ['index.html','style.css','script.js','media.js','final.js','icon.svg','native.js','journey.js','android-restore.js','android-start.js','fit-model.js','fit-ui.js','fit-exercises.js','fit-routines.js','fit-training.js','fit-pages.js','fit-notifications.js','fit-packages.js','fit-backup.js','fit-measures.js','fit.css'])fs.copyFileSync(path.join(root,name),path.join(out,name));
+for(const name of ['index.html','style.css','script.js','media.js','final.js','icon.svg','native.js','journey.js','android-restore.js','android-start.js','fit-model.js','fit-ui.js','fit-exercises.js','fit-routines.js','fit-training.js','fit-pages.js','fit-notifications.js','fit-packages.js','fit-backup.js','fit-measures.js','fit-alternatives.js','fit.css'])fs.copyFileSync(path.join(root,name),path.join(out,name));
 let html=fs.readFileSync(path.join(out,'index.html'),'utf8');
 const scripts = ['script.js', 'media.js', 'final.js', 'push.js'];
 for (const script of scripts) {

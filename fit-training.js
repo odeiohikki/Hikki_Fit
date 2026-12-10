@@ -239,55 +239,100 @@ const FitTraining = (() => {
       return;
     }
     const item = current.items[current.index];
-    const available = exercises.filter(e => e.id !== item.id && !Fit.config(e.id).archived);
-    const suggested = new Set(item.alternatives);
+    const library = exercises.map(exercise => ({ exercise, config: Fit.config(exercise.id) }));
+    const catalog = FitExercises.catalog().filter(({ exercise }) => !exercises.some(e => e.name === exercise.name));
+    const suggested = FitAlternatives.suggest(item, { ...Fit.config(item.id), alternatives: item.alternatives },
+      [...library, ...catalog], Fit.state.profile.limits);
     const list = el("div", "", "exercise-list");
-    const search = Fit.inputField("Buscar exercício", "search", "");
-    const modal = Fit.dialog("Trocar exercício", search.wrapper, list);
+    const search = Fit.inputField("Filtrar alternativas", "search", "");
+    const modal = Fit.dialog("Trocar exercício", el("p", "Confira as diferenças de posição, equipamento e carga antes de escolher.", "muted"), search.wrapper, list);
     function draw() {
       const query = search.input.value.toLocaleLowerCase("pt-BR");
-      list.replaceChildren(...available
-        .filter(e => e.name.toLocaleLowerCase("pt-BR").includes(query))
-        .sort((a, b) => Number(suggested.has(b.id)) - Number(suggested.has(a.id)))
-        .map(e => {
-          const card = el("article", "", "card");
-          card.append(el("h3", e.name), el("p", FitExercises.describe(e)), Fit.actions(
-            button("Só nesta sessão", "secondary-btn", () => void choose(e, false)),
-            button("Neste treino", "secondary-btn", () => void choose(e, true))
-          ));
-          return card;
-        }));
+      const visible = suggested.filter(({ exercise }) => exercise.name.toLocaleLowerCase("pt-BR").includes(query));
+      list.replaceChildren(...visible.map(candidate => {
+        const { exercise, linked, shared, matching } = candidate;
+        const info = candidate.candidate;
+        const card = el("article", "", "card");
+        const reason = shared ? matching.join(", ") + " · " + info.motion : "Compatibilidade sem metadados suficientes para confirmação";
+        card.append(el("h3", exercise.name), el("p", linked ? "Alternativa vinculada · " + reason : reason),
+          el("p", [info.position, info.equipment || "Sem equipamento informado", info.difficulty, FitExercises.describe(exercise)].filter(Boolean).join(" · "), "muted"),
+          button("Revisar parâmetros", "secondary-btn", () => configure(candidate)));
+        return card;
+      }));
+      if (!visible.length) list.append(el("p", suggested.length
+        ? "Nenhuma alternativa encontrada com esse filtro."
+        : "Nenhuma alternativa adequada aos metadados e às preferências atuais. Você pode pular este exercício.", "empty-state"));
     }
-    async function choose(exercise, permanent) {
-      const config = Fit.config(exercise.id);
-      const replacement = { ...exercise, sourceId: item.sourceId, position: item.position, rest: config.rest ?? Fit.state.settings.rest, alternatives: config.alternatives || [] };
+
+    function configure(candidate) {
+      const { exercise, shared } = candidate;
+      const sets = Fit.inputField("Séries", "number", exercise.sets, { required: "", min: 1, max: 100 });
+      const quantity = Fit.inputField(exercise.type === "time" ? "Duração (s)" : "Repetições", "number",
+        exercise.type === "time" ? exercise.duration : exercise.reps, { required: "", min: 1, max: exercise.type === "time" ? 86400 : 10000 });
+      const form = el("form");
+      const sessionOnly = el("button", "Só nesta sessão", "primary-btn");
+      const permanent = el("button", "Alterar também na rotina", "secondary-btn");
+      sessionOnly.type = permanent.type = "submit";
+      form.append(sets.wrapper, quantity.wrapper, Fit.actions(sessionOnly, permanent));
+      const review = Fit.dialog(exercise.name, el("p", exercise.description || "Sem instruções cadastradas."),
+        el("p", shared ? "Objetivo e movimento semelhantes. A intensidade pode mudar." : "Confira a adequação desta alternativa vinculada antes de prosseguir.", "muted"), form);
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const saveInRoutine = event.submitter === permanent;
+        if (saveInRoutine && !confirm("Alterar o exercício deste treino e salvar os parâmetros revisados?")) return;
+        const override = { sets: sets.input.valueAsNumber, [exercise.type === "time" ? "duration" : "reps"]: quantity.input.valueAsNumber };
+        if (!Number.isInteger(override.sets) || !Number.isInteger(override.duration ?? override.reps)) return;
+        sessionOnly.disabled = permanent.disabled = true;
+        try {
+          if (await choose(candidate, override, saveInRoutine)) {
+            review.close();
+            modal.close();
+          }
+        } finally {
+          sessionOnly.disabled = permanent.disabled = false;
+        }
+      };
+    }
+
+    async function choose({ exercise, candidate, catalog }, override, permanent) {
+      if (live()?.id !== current.id || live()?.index !== current.index) return false;
+      const id = catalog && permanent ? crypto.randomUUID() : exercise.id;
+      const replacement = {
+        ...exercise, ...override, id, sourceId: permanent ? id : item.sourceId, position: item.position,
+        rest: candidate.rest ?? Fit.state.settings.rest, alternatives: candidate.alternatives || []
+      };
       const next = {
         ...current, items: current.items.map((e, index) => index === current.index ? replacement : e),
         timerDeadline: null, remaining: null,
-        substitutions: [...current.substitutions, { index: current.index, from: item.id, to: replacement.id }]
+        substitutions: [...current.substitutions, {
+          index: current.index, from: item.id, to: replacement.id,
+          fromName: item.name, toName: replacement.name, permanent
+        }]
       };
       if (permanent) {
-        if (!confirm("Gravar esta substituição na rotina? Os parâmetros padrão do substituto serão usados.")) return;
         const workout = workouts.find(w => w.id === current.workoutId);
         if (!workout || workout.exerciseIds[item.position] !== item.sourceId) {
           toast("O treino original foi alterado. Troque somente nesta sessão.");
-          return;
+          return false;
         }
         const updated = workouts.map(w => w.id === workout.id
-          ? { ...w, exerciseIds: w.exerciseIds.map((id, index) => index === item.position ? replacement.id : id) } : w);
+          ? { ...w, exerciseIds: w.exerciseIds.map((original, index) => index === item.position ? replacement.id : original) } : w);
+        const expanded = catalog ? [...exercises, { ...exercise, id }] : exercises;
         if (!await Fit.write(state => {
           const metadata = Fit.workout(workout.id);
           const overrides = [...(metadata.overrides || [])];
-          overrides[item.position] = {};
+          overrides[item.position] = override;
           state.workouts[workout.id] = { ...metadata, overrides };
+          if (catalog) state.exercise[id] = candidate;
           state.session = next;
-        }, { [KEYS.workouts]: updated })) return;
+        }, { [KEYS.workouts]: updated, ...(catalog ? { [KEYS.exercises]: expanded } : {}) })) return false;
         workouts = updated;
+        exercises = expanded;
         session = live();
-      } else if (!persist(next)) return;
+      } else if (!persist(next)) return false;
       window.FitNotifications?.cancelTimer();
-      modal.close();
       renderTraining();
+      return true;
     }
     search.input.oninput = draw;
     draw();

@@ -4,11 +4,18 @@
   const maxBytes = 90 * 1024 * 1024;
   const safeId = id => typeof id === "string" && /^[a-z0-9_-]{1,128}$/i.test(id) && !["__proto__", "constructor", "prototype"].includes(id);
   const isRange = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
-  const keyStrings = ["category", "difficulty", "position", "equipment", "impact", "muscles"];
+  const keyStrings = ["category", "difficulty", "position", "equipment", "impact", "muscles", "motion", "goal"];
 
   function optionsFor(id) {
     const config = Fit.config(id);
     return { ...config, archived: false };
+  }
+
+  function withAlternatives(ids, children) {
+    const result = new Set(ids);
+    // A Set iterator includes entries appended during iteration, and also terminates on cycles.
+    for (const id of result) for (const next of children(id)) result.add(next);
+    return result;
   }
 
   async function exportPackage(routine) {
@@ -28,8 +35,8 @@
       send.disabled = true;
       try {
         let ids = new Set(inputs.flatMap(([id, input]) => routine ? selected.has(id) ? [id] : [] : input.checked ? [id] : []));
-        const main = [...ids];
-        ids = new Set([...ids, ...main.flatMap(id => Fit.config(id).alternatives || []).filter(id => exercises.some(item => item.id === id))]);
+        const existing = new Set(exercises.map(item => item.id));
+        ids = withAlternatives(ids, id => (Fit.config(id).alternatives || []).filter(related => existing.has(related)));
         const entries = await Promise.all(exercises.filter(item => ids.has(item.id)).map(async exercise => {
           const media = await getExerciseMedia(exercise.id);
           let demonstration = null;
@@ -70,6 +77,7 @@
     for (const key of keyStrings) if (typeof config[key] === "string") cleaned[key] = config[key].slice(0, 100);
     if (isRange(config.rest, 0, 3600)) cleaned.rest = config.rest;
     cleaned.jumps = config.jumps === true;
+    cleaned.groups = Array.isArray(config.groups) ? config.groups.filter(group => FitAlternatives.groups.includes(group)).slice(0, 12) : [];
     cleaned.alternatives = Array.isArray(config.alternatives) ? [...new Set(config.alternatives)].slice(0, 2) : [];
     return cleaned;
   }
@@ -133,6 +141,12 @@
     if (file.size > maxBytes) throw Error("Pacote excede 90 MiB");
     const { entries, routine } = normalizePackage(JSON.parse(await file.text()));
     const list = el("div", "", "exercise-list");
+    const selectedWorkouts = routine?.workouts.map(item => {
+      const choice = Fit.field(item.workout.name, el("input"));
+      choice.input.type = "checkbox";
+      choice.input.checked = true;
+      return { ...item, choice };
+    });
     const choices = entries.map(item => {
       const enabled = Fit.field(item.exercise.name, el("input"));
       enabled.input.type = "checkbox";
@@ -144,8 +158,21 @@
     const duplicates = Fit.selectField("Duplicados por ID ou nome", [["ignore", "Ignorar"], ["copy", "Criar cópia"], ["update", "Atualizar existentes"]], "ignore");
     const destination = Fit.selectField("Destino da rotina", [["save", "Salvar como outra rotina"], ["merge", "Adicionar à rotina ativa"], ["replace", "Substituir planejamento ativo"]], "save");
     const modal = Fit.dialog(routine ? routine.name : "Importar exercícios", el("p", `${entries.length} exercício(s)${routine ? ` · ${routine.workouts.length} treino(s)` : ""}`), list, duplicates.wrapper);
-    if (routine) modal.append(destination.wrapper);
+    if (routine) {
+      const selectedList = el("fieldset");
+      selectedList.append(el("legend", "Treinos a importar"), ...selectedWorkouts.map(item => item.choice.wrapper));
+      list.before(selectedList);
+      modal.append(destination.wrapper);
+    }
     const commit = button("Confirmar importação", "primary-btn", async () => {
+      const included = selectedWorkouts?.filter(item => item.choice.input.checked);
+      if (included && !included.length) {
+        toast("Selecione ao menos um treino para importar.");
+        return;
+      }
+      const sourceIds = included ? withAlternatives(included.flatMap(item => item.workout.exerciseIds),
+        id => entries.find(item => item.exercise.id === id)?.config.alternatives || []) : null;
+      if (!included && !choices.some(input => input.checked)) return toast("Selecione ao menos um exercício.");
       if (duplicates.input.value === "update" && !confirm("Atualizar os exercícios duplicados selecionados?")) return;
       if (routine && destination.input.value === "replace" && !confirm("Arquivar os treinos ativos e importar o novo planejamento?")) return;
       commit.disabled = true;
@@ -154,7 +181,7 @@
         const changes = [];
         const next = [...exercises];
         for (const [index, item] of entries.entries()) {
-          if (!choices[index].checked) continue;
+          if (sourceIds ? !sourceIds.has(item.exercise.id) : !choices[index].checked) continue;
           const duplicate = next.find(e => e.id === item.exercise.id || e.name.toLowerCase() === item.exercise.name.toLowerCase());
           if (duplicate && duplicates.input.value === "ignore") {
             idMap.set(item.exercise.id, duplicate.id);
@@ -169,7 +196,7 @@
           changes.push({ ...item, exercise });
         }
         const newRoutineId = routine && destination.input.value === "save" ? crypto.randomUUID() : Fit.state.activeRoutine;
-        const imported = routine?.workouts.map(item => ({
+        const imported = included?.map(item => ({
           workout: { ...item.workout, id: crypto.randomUUID(), exerciseIds: item.workout.exerciseIds.map(id => idMap.get(id)) },
           meta: { ...item.config, routine: newRoutineId }
         })) || [];
