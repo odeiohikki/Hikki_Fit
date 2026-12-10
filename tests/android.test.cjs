@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),cp=require('node:child_process');
-test('Android bundle preserves core files and excludes push',()=>{cp.execFileSync(process.execPath,['scripts/build-android.cjs']);const html=fs.readFileSync('www/index.html','utf8');assert.match(html,/journey\.js/);assert.match(html,/native\.js/);assert.doesNotMatch(html,/push\.js|rel="manifest"/);for(const f of ['script.js','media.js','style.css'])assert.equal(fs.readFileSync('www/'+f,'utf8'),fs.readFileSync(f,'utf8'));for(const f of ['script.js','media.js','final.js','native.js','journey.js'])cp.execFileSync(process.execPath,['--check','www/'+f]);});
+test('Android bundle preserves core files and excludes push',()=>{cp.execFileSync(process.execPath,['scripts/build-android.cjs']);const html=fs.readFileSync('www/index.html','utf8');assert.match(html,/android-restore\.js/);assert.match(html,/android-start\.js/);assert.doesNotMatch(html,/push\.js|rel="manifest"/);for(const f of ['script.js','media.js','style.css'])assert.equal(fs.readFileSync('www/'+f,'utf8'),fs.readFileSync(f,'utf8'));for(const f of ['script.js','media.js','final.js','native.js','journey.js','android-restore.js','android-start.js'])cp.execFileSync(process.execPath,['--check','www/'+f]);});
 
 test('backup beta inclui perfil e separa compartilhamento',()=>{const f=fs.readFileSync('www/final.js','utf8');assert.match(f,/journey:window.hikkiJourney/);assert.match(f,/exportBackup\(true\)/);assert.match(f,/hikkiJourney.normalize/);});
 
@@ -14,13 +14,13 @@ test('conselhos originais e cinco estágios do mascote',()=>{
  assert.equal(new Set(stages).size,5);
  assert.ok(stages.every(s=>s.startsWith('<svg ')&&s.endsWith('</svg>')));
 });
-test('restauração protege mídias antes da substituição',()=>{
- const f=fs.readFileSync('www/final.js','utf8');
- assert.match(f,/let mediaChanged=false/);
- assert.match(f,/await writeMediaBatch\(decoded\); mediaChanged=true/);
- assert.match(f,/if\(mediaChanged&&previousMedia!==null\)/);
- assert.match(f,/Object\.keys\(previous\)\.forEach/);
+test('restauração Android usa o diário antes de iniciar o aplicativo',()=>{
+ const generated=fs.readFileSync('www/final.js','utf8');
+ const startup=fs.readFileSync('www/android-start.js','utf8');
+ assert.match(generated,/await AndroidRestore.restore\(next, decoded\)/);
+ assert.ok(startup.indexOf('await AndroidRestore.recover()')<startup.indexOf('"script.js"'));
 });
+
 test('controle de tela nativo tem ativação e desativação',()=>{
  const java=fs.readFileSync('android-src/HikkiBackup.java','utf8');
  assert.match(java,/addFlags\(android\.view\.WindowManager\.LayoutParams\.FLAG_KEEP_SCREEN_ON\)/);

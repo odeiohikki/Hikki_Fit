@@ -1,7 +1,7 @@
-name: Hikki Fit 2.0 Definitive
+name: Hikki Fit 2.0.1 Migration Safety
 on:
   push:
-    branches: [hikki-fit-v2-definitive]
+    branches: [hikki-fit-2.0.1-migration-safety]
     paths:
       - 'package.json'
       - 'capacitor.config.json'
@@ -15,11 +15,13 @@ on:
       - '*.css'
       - 'icon.svg'
       - 'hikki-launcher.png'
+      - '.github/migration-safety-recipient.pem'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   apk:
+    if: github.ref == 'refs/heads/hikki-fit-2.0.1-migration-safety'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -101,9 +103,11 @@ jobs:
                   p.unlink()
           p=Path("android/app/build.gradle")
           s=p.read_text()
-          s,n=re.subn(r"versionCode\s+\d+","versionCode "+str(1000+int(os.environ["GITHUB_RUN_NUMBER"])),s)
+          version_code = 1000 + int(os.environ["GITHUB_RUN_NUMBER"])
+          assert version_code > 1055
+          s,n=re.subn(r"versionCode\s+\d+","versionCode "+str(version_code),s)
           assert n==1
-          s,n=re.subn(r'versionName\s+"[^"]+"','versionName "2.0"',s)
+          s,n=re.subn(r'versionName\s+"[^"]+"','versionName "2.0.1"',s)
           assert n==1
           p.write_text(s)
           PY
@@ -124,8 +128,19 @@ jobs:
           "$TOOLS/apksigner" sign --ks "$KEY" --ks-type PKCS12 --ks-key-alias hikki --ks-pass env:HIKKI_KEYSTORE_PASSWORD --key-pass env:HIKKI_KEYSTORE_PASSWORD --out Hikki-Fit.apk "$RUNNER_TEMP/hikki-aligned.apk"
           "$TOOLS/apksigner" verify --verbose --print-certs Hikki-Fit.apk | tee "$RUNNER_TEMP/hikki-cert.txt"
           grep -iF '0f00e9139eab89cce28c08b28e5ed826e4b57aebd3199518e03a34028c8c4e71' "$RUNNER_TEMP/hikki-cert.txt"
+      - name: Verificar identidade e cifrar entrega
+        env:
+          EXPECTED_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          "$TOOLS/aapt" dump badging Hikki-Fit.apk > "$RUNNER_TEMP/hikki-badging.txt"
+          grep -F "package: name='com.hikkistudio.fit.experimental' versionCode='$((1000 + EXPECTED_VERSION_CODE))' versionName='2.0.1'" "$RUNNER_TEMP/hikki-badging.txt"
+          sha256sum Hikki-Fit.apk
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in Hikki-Fit.apk -out Hikki-Fit-2.0.1.apk.cms .github/migration-safety-recipient.pem
       - uses: actions/upload-artifact@v4
         with:
-          name: hikki-fit-definitive-${{ github.run_number }}
-          path: Hikki-Fit.apk
+          name: hikki-fit-migration-safety-encrypted-${{ github.run_number }}
+          path: Hikki-Fit-2.0.1.apk.cms
           if-no-files-found: error
+          retention-days: 3

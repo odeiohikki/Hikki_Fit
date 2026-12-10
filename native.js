@@ -4,7 +4,7 @@
  if(!cap?.isNativePlatform?.())return;
  const plugins=cap.Plugins, notifications=plugins.LocalNotifications;
  const profile=document.getElementById('profile');
- const badge=document.createElement('p');badge.className='muted small';badge.textContent='Android • 2.0';document.querySelector('.topbar').after(badge);
+ const badge=document.createElement('p');badge.className='muted small';badge.textContent='Android • 2.0.1';document.querySelector('.topbar').after(badge);
  const panel=document.createElement('section');panel.className='card';
  const heading=document.createElement('h3');heading.textContent='🔔 Notificações nativas — teste';panel.append(heading);
  const status=document.createElement('p');status.className='muted';status.setAttribute('role','status');status.textContent='Teste local, sem Firebase. Agende e feche normalmente o aplicativo.';panel.append(status);
@@ -25,7 +25,7 @@
  button('Diagnóstico',async()=>{const p=await notifications.checkPermissions();const e=await notifications.checkExactNotificationSetting();const pending=await notifications.getPending();return 'Notificações: '+p.display+' • Alarmes exatos: '+e.exact_alarm+' • Pendentes: '+pending.notifications.map(n=>n.id).join(', ')+' • '+(JSON.parse(localStorage.getItem('hikki_native_log')||'[]').slice(-5).join(' | '));});
  button('Cancelar notificações de teste',async()=>{await notifications.cancel({notifications:ids.map(id=>({id}))});log('Testes cancelados');return 'Testes cancelados.';});
  const about=document.createElement('section');about.className='card';
- const version=document.createElement('button');version.type='button';version.className='secondary-btn wide';version.textContent='Hikki Fit 2.0 • Hikki Studio';
+ const version=document.createElement('button');version.type='button';version.className='secondary-btn wide';version.textContent='Hikki Fit 2.0.1 • Hikki Studio';
  const hint=document.createElement('p');hint.className='muted small';hint.setAttribute('aria-live','polite');
  const dev=document.createElement('section');dev.className='card';dev.id='developerMenu';
  const title=document.createElement('h3');title.textContent='🛠 Menu de desenvolvedor';
