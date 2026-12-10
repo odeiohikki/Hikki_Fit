@@ -17,6 +17,32 @@ public class HikkiBackup extends Plugin {
    call.resolve();
   });
  }
+ @PluginMethod public void setTrainingAlarm(PluginCall call) {
+  long deadline = call.getLong("deadline", 0L);
+  TrainingAlarm.update(getContext(), deadline, call.getBoolean("rest", true),
+          call.getBoolean("sound", true), call.getBoolean("vibration", true));
+  call.resolve();
+ }
+ @PluginMethod public void trainingAlarmStatus(PluginCall call) {
+  JSObject data = new JSObject();
+  data.put("delivered", TrainingAlarm.wasDelivered(getContext(), call.getLong("deadline", 0L)));
+  call.resolve(data);
+ }
+ @PluginMethod public void setupWorkoutReminders(PluginCall call) {
+  JSObject rules = call.getObject("rules");
+  if (rules == null) { call.reject("Planejamento inválido"); return; }
+  WorkoutReminder.update(getContext(), rules);
+  call.resolve();
+ }
+ @PluginMethod public void workoutReminderStatus(PluginCall call) {
+  Intent intent = getActivity().getIntent();
+  boolean start = intent != null && intent.getBooleanExtra("hikki_start_workout", false);
+  if (start) intent.removeExtra("hikki_start_workout");
+  JSObject data = new JSObject();
+  data.put("start", start);
+  data.put("posted", WorkoutReminder.lastPosted(getContext()));
+  call.resolve(data);
+ }
  @PluginMethod public void save(PluginCall call) {
   String name=call.getString("name");
   if(name==null || call.getString("uri")==null){call.reject("Arquivo inválido");return;}

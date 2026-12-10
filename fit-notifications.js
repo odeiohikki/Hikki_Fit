@@ -1,8 +1,19 @@
 "use strict";
 
 window.FitNotifications = (() => {
-  const plugin = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins.LocalNotifications : null;
-  const common = "hikki_reminders_high_v1";
+  const plugins = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins : null;
+  const plugin = plugins?.LocalNotifications;
+  const trainingAlarm = (deadline, body = "") => plugins?.HikkiBackup?.setTrainingAlarm({
+    deadline, rest: body.startsWith("Descanso"), sound: Fit.state.settings.sound, vibration: Fit.state.settings.vibration
+  });
+  let timerQueue = Promise.resolve();
+
+  function setTimer(deadline, body) {
+    timerQueue = timerQueue.catch(() => {}).then(async () => {
+      await trainingAlarm(deadline, body);
+    }).catch(error => console.error("Alarme da sessão:", error));
+    return timerQueue;
+  }
   const weeklyIds = Array.from({ length: 7 }, (_, index) => ({ id: 92000 + index }));
   const recordsKey = "hikki_fit_notification_history";
   let queue = Promise.resolve();
@@ -22,12 +33,6 @@ window.FitNotifications = (() => {
     save(recordsKey, [...loadArray(recordsKey), ...items.map(item => ({ status, id: item.id, date: new Date().toISOString() }))].slice(-35));
   }
 
-  function quiet(time) {
-    const { silentStart: start, silentEnd: end } = Fit.state.settings;
-    if (!start || !end || start === end) return false;
-    return start < end ? time >= start && time < end : time >= start || time < end;
-  }
-
   async function channel(id, name, sound, vibration) {
     await plugin.createChannel({ id, name, vibration, ...(sound ? { sound: "default" } : {}),
       importance: sound ? 4 : 2, visibility: -1 });
@@ -37,58 +42,60 @@ window.FitNotifications = (() => {
     return { id, title: "Hikki Fit", body, channelId, smallIcon: "ic_notification_" + kind };
   }
 
-  async function sync() {
-    return run(async () => {
-      const workouts = Fit.visibleWorkouts();
-      const dailyTimes = Fit.state.settings.reminderTimes || {};
-      const wanted = weeklyIds.flatMap(({ id }, day) => {
-        const time = dailyTimes[day] || reminders.time;
-        if (!reminders.enabled || !reminders.days.includes(day) || quiet(time) ||
-          !workouts.some(item => item.days.includes(day) && !Fit.workout(item.id).optional)) return [];
-        const [hour, minute] = time.split(":").map(Number);
-        return [{
-          ...payload("workout", id, "É hora do treino planejado.", common),
-          actionTypeId: "hikki_workout", schedule: { on: { weekday: day + 1, hour, minute }, allowWhileIdle: true }
-        }];
-      });
-      const signature = JSON.stringify(wanted);
-      const pending = (await plugin.getPending()).notifications.filter(item => weeklyIds.some(x => x.id === item.id));
-      if (localStorage.getItem("hikki_fit_weekly_signature") === signature && pending.length === wanted.length
-        && wanted.every(item => pending.some(entry => entry.id === item.id))) return;
-      await channel(common, "Lembretes de treino", true, true);
-      await plugin.registerActionTypes({ types: [{ id: "hikki_workout", actions: [
-        { id: "start", title: "Iniciar treino", foreground: true },
-        { id: "snooze", title: "Adiar 15 min", foreground: true }
-      ] }] });
-      await plugin.cancel({ notifications: weeklyIds });
-      if (wanted.length) {
-        await plugin.schedule({ notifications: wanted });
-        record("Agendada", wanted);
-      }
-      localStorage.setItem("hikki_fit_weekly_signature", signature);
-    });
+  let workoutQueue = Promise.resolve();
+  function sync() {
+    workoutQueue = workoutQueue.catch(() => {}).then(async () => {
+      if (!plugins?.HikkiBackup) return;
+      const rules = FitModel.reminderPlan(workouts, Fit.state, reminders, dateKey(new Date()));
+      await plugins.HikkiBackup.setupWorkoutReminders({ rules });
+    }).catch(error => console.error("Lembretes de rotina:", error));
+    return workoutQueue;
   }
 
-  function timerChannel() {
-    const { sound, vibration } = Fit.state.settings;
-    return "hikki_timer_" + Number(sound) + Number(vibration);
+  async function checkWorkoutAction() {
+    if (!plugins?.HikkiBackup) return;
+    try {
+      const action = await plugins.HikkiBackup.workoutReminderStatus();
+      if (action.posted && action.posted !== load("hikki_last_native_workout_post", 0)) {
+        save("hikki_last_native_workout_post", action.posted);
+        record("Publicada pelo Android", [{ id: 92000 }]);
+      }
+      if (!action.start) return;
+      if (FitTraining.live()) FitTraining.resume();
+      else {
+        const today = Fit.visibleWorkouts().filter(item => FitRoutine.scheduled(item, new Date()) && !Fit.workout(item.id).optional);
+        if (today.length === 1) startWorkout(today[0].id);
+        else showPage("home");
+      }
+    } catch (error) {
+      console.error("Ação de lembrete:", error);
+    }
   }
 
   function scheduleTimer(time, body) {
-    return run(async () => {
-      const id = timerChannel();
-      await channel(id, "Temporizadores", Fit.state.settings.sound, Fit.state.settings.vibration);
-      await plugin.cancel({ notifications: [{ id: 94100 }] });
-      if (time > Date.now()) {
-        await plugin.schedule({ notifications: [{
-          ...payload("timer", 94100, body, id), schedule: { at: new Date(time), allowWhileIdle: true }
-        }] });
-      }
-    });
+    return setTimer(time, body);
   }
 
   function cancelTimer() {
-    return run(() => plugin.cancel({ notifications: [{ id: 94100 }] }));
+    return setTimer(0);
+  }
+
+  async function consumeTimer(deadline) {
+    await timerQueue;
+    try {
+      const reply = await plugins?.HikkiBackup?.trainingAlarmStatus({ deadline });
+      return reply?.delivered === true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function testTimer() {
+    return run(async () => {
+      const id = "hikki_timer_test";
+      await channel(id, "Teste de cronômetro", false, false);
+      await plugin.schedule({ notifications: [payload("timer", 94101, "Teste de cronômetro", id)] });
+    });
   }
 
   function alert(kind, body) {
@@ -114,32 +121,24 @@ window.FitNotifications = (() => {
   }
 
   if (plugin) {
+    // Remove plugin alarms left by RC.1 before installing the native planner.
+    void (async () => {
+      try {
+        await plugin.cancel({ notifications: [...weeklyIds, { id: 92050 }, { id: 94100 }] });
+        await plugin.removeDeliveredNotifications({ notifications: [{ id: 94100 }] });
+      } catch (error) {
+        console.error("Limpeza de alarmes anteriores:", error);
+      }
+      await sync();
+      await checkWorkoutAction();
+    })();
+    void cancelTimer();
     plugin.addListener("localNotificationReceived", item => record("Recebida com app ativo", [item]));
-    plugin.addListener("localNotificationActionPerformed", ({ actionId, notification }) => {
-      record("Aberta", [notification]);
-      if (actionId === "start") {
-        if (FitTraining.live()) FitTraining.resume();
-        else {
-          const today = Fit.visibleWorkouts().filter(item => FitRoutine.scheduled(item, new Date()) && !Fit.workout(item.id).optional);
-          if (today.length === 1) startWorkout(today[0].id);
-          else showPage("home");
-        }
-      }
-      if (actionId === "snooze") {
-        void run(async () => {
-          const at = new Date(Date.now() + 900000);
-          const time = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
-          if (quiet(time)) return toast("O horário silencioso inclui os próximos 15 minutos.");
-          await plugin.schedule({ notifications: [{
-            ...payload("workout", 92050, "Lembrete adiado de treino.", common), actionTypeId: "hikki_workout",
-            schedule: { at, allowWhileIdle: true }
-          }] });
-        });
-      }
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) { void sync(); void checkWorkoutAction(); }
     });
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) void sync(); });
-    void sync();
+    window.addEventListener("focus", () => { void checkWorkoutAction(); });
   }
 
-  return { sync, scheduleTimer, cancelTimer, alert, backup, history: () => loadArray(recordsKey) };
+  return { sync, scheduleTimer, cancelTimer, consumeTimer, testTimer, alert, backup, history: () => loadArray(recordsKey) };
 })();

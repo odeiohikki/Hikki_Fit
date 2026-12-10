@@ -87,6 +87,41 @@ const FitModel = (() => {
     };
   }
 
+  function reminderPlan(workouts, state, reminders, today) {
+    const { silentStart, silentEnd, reminderTimes } = state.settings;
+    function timeFor(day) {
+      const time = reminderTimes[day] || reminders.time;
+      if (!silentStart || !silentEnd || silentStart === silentEnd) return time;
+      const silent = silentStart < silentEnd
+        ? time >= silentStart && time < silentEnd : time >= silentStart || time < silentEnd;
+      return silent ? "" : time;
+    }
+    const active = workouts.map(workout => ({ workout, meta: workoutMeta(state, workout.id) }))
+      .filter(item => item.meta.routine === state.activeRoutine && !item.meta.archived && !item.meta.optional);
+    const enabledDays = reminders.enabled ? reminders.days : [];
+    const weekly = Array.from({ length: 7 }, (_, day) =>
+      enabledDays.includes(day) && active.some(({ workout }) => workout.days.includes(day)) ? timeFor(day) : "");
+    const exceptions = new Set();
+    for (const { meta } of active) {
+      for (const date of Object.keys(meta.moves || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date >= today) exceptions.add(date);
+    }
+    const dates = {};
+    for (const date of [...exceptions].sort()) {
+      const day = new Date(date + "T12:00:00").getDay();
+      const expected = active.some(({ workout, meta }) => {
+        const change = meta.moves?.[date];
+        if (change === false) return false;
+        if (change !== true) return enabledDays.includes(day) && workout.days.includes(day);
+        const source = meta.moveSources?.[date];
+        return enabledDays.includes(day) || (source && enabledDays.includes(new Date(source + "T12:00:00").getDay()))
+          || (!source && workout.days.some(original => enabledDays.includes(original)));
+      });
+      const time = expected ? timeFor(day) : "";
+      if (time !== weekly[day]) dates[date] = time;
+    }
+    return { enabled: Boolean(reminders.enabled), weekly, dates, silentStart, silentEnd };
+  }
+
   function measurePoints(items) {
     const values = items.map(item => item.value);
     const low = Math.min(...values);
@@ -100,6 +135,6 @@ const FitModel = (() => {
     return { low, high, coordinates };
   }
 
-  return { key, themes, initial, migrate, workoutMeta, buildItems, estimate, nextSet, measurePoints };
+  return { key, themes, initial, migrate, workoutMeta, buildItems, estimate, nextSet, measurePoints, reminderPlan };
 })();
 if (typeof module !== "undefined") module.exports = FitModel;

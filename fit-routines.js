@@ -234,7 +234,7 @@ const FitRoutine = (() => {
     const modal = Fit.dialog(workout.name, date.wrapper, button("Reagendar", "secondary-btn", async () => {
       if (!date.input.value) return;
       const current = dateKey(dayDate(day));
-      if (await saveWorkout(workout, { ...meta, moves: { ...meta.moves, [current]: false, [date.input.value]: true } })) modal.close();
+      if (await saveWorkout(workout, { ...meta, moves: { ...meta.moves, [current]: false, [date.input.value]: true }, moveSources: { ...meta.moveSources, [date.input.value]: meta.moveSources?.[current] || current } })) modal.close();
     }), destination.wrapper);
     modal.append(Fit.actions(
       button("Duplicar / copiar", "secondary-btn", async () => {

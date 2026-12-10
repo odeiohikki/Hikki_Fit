@@ -194,6 +194,7 @@
         renderExercises();
         renderWorkouts();
         renderHome();
+        window.FitNotifications?.sync();
       } finally {
         commit.disabled = false;
       }

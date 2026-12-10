@@ -75,3 +75,36 @@ details > summary { cursor: pointer; padding: 10px 0; min-height: 44px; }
 .fit-section-heading h2 { margin: 0; }
 .fit-weight strong { font-size: clamp(1.6rem, 8vw, 2.5rem); }
 .fit-measure-chart { display: block; width: 100%; font-size: 11px; fill: var(--muted); }
+.app:has(.fit-hud.active) { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.app:has(.fit-hud.active) > .topbar { display: none; }
+.fit-hud-header { display: grid; grid-template-columns: minmax(0, 1fr) auto 44px; align-items: center; gap: 6px; margin-bottom: 8px; }
+.fit-hud-header > h2 { font-size: 1.02rem; line-height: 1.18; margin: 0; overflow-wrap: anywhere; }
+.fit-hud-header button { margin: 0; padding-inline: 8px; min-height: 44px; }
+#training.fit-hud .training-card { margin-top: 8px; padding: 12px; }
+#training.fit-hud .training-card h2 { font-size: clamp(1.2rem, 6vw, 1.55rem); margin-bottom: 6px; }
+.fit-hud .progress-info { font-size: .79rem; }
+.fit-hud-indicators { display: flex; flex-wrap: wrap; gap: 6px; }
+.fit-hud-indicators span { background: var(--surface-alt); border-radius: 8px; padding: 5px 9px; font-size: .83rem; }
+.fit-series-bar progress { width: 100%; height: 8px; accent-color: var(--accent); }
+.fit-hud-label { font-weight: 600; }
+.fit-hud .timer-display { font-size: clamp(2rem, 13vw, 3.1rem); padding: 0; margin: 0; }
+.fit-rest-ring { display: grid; place-items: center; }
+.fit-hud-rest .fit-rest-ring {
+  width: clamp(132px, 44vw, 176px); aspect-ratio: 1; margin: 16px auto;
+  background: conic-gradient(var(--accent) var(--remaining), var(--border) var(--remaining));
+  border-radius: 50%; padding: 7px;
+}
+.fit-hud-rest .fit-rest-ring output {
+  background: var(--surface); border-radius: 50%; width: 100%; height: 100%;
+  display: grid; place-items: center;
+}
+.fit-hud-rest .fit-session { text-align: center; }
+.fit-hud-rest .hikki-training-media { display: none !important; }
+.fit-hud .fit-training-controls {
+  position: sticky; bottom: 0; z-index: 2; padding: 8px 0 max(6px, env(safe-area-inset-bottom));
+  background: var(--bg); gap: 5px; margin: 0;
+}
+.fit-hud .fit-training-controls .primary-btn { order: -1; }
+.fit-hud .fit-training-controls button:not(.primary-btn) { flex: 1 1 auto; min-height: 44px; padding: 6px 9px; font-size: .84rem; }
+.fit-hud details > summary { min-height: 36px; padding: 7px 0; }
+.fit-demo-dialog .fit-media-large, .fit-demo-dialog img, .fit-demo-dialog video { display: block; max-width: 100%; max-height: 78dvh; margin: auto; object-fit: contain; }

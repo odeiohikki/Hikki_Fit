@@ -377,7 +377,7 @@
       show();
       Fit.dialog("Universo Hikki simulado", selector.wrapper, preview);
     }), button("Validar arquivo de backup", "secondary-btn", FitBackup.validateFile),
-      button("Testar ícone de cronômetro", "secondary-btn", () => void window.FitNotifications.scheduleTimer(Date.now() + 1500, "Teste de cronômetro")),
+      button("Testar ícone de cronômetro", "secondary-btn", () => void window.FitNotifications.testTimer()),
       button("Testar ícone de conquista", "secondary-btn", () => void window.FitNotifications.alert("trophy", "Teste de conquista")),
       button("Testar ícone de backup", "secondary-btn", () => void window.FitNotifications.alert("backup", "Teste de backup")),
       button("Exportar diagnóstico", "secondary-btn", () => Fit.download("hikki-fit-diagnostico.json", JSON.stringify({

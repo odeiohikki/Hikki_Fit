@@ -52,17 +52,30 @@ jobs:
       - name: Integrar extensoes Android
         run: |
           DIR=android/app/src/main/java/com/hikkistudio/fit/experimental
-          cp android-src/HikkiBackup.java "$DIR/"
+          cp android-src/HikkiBackup.java android-src/TrainingAlarm.java android-src/WorkoutReminder.java "$DIR/"
           mkdir -p android/app/src/main/res/drawable
           cp android-src/drawable/ic_notification_*.xml android/app/src/main/res/drawable/
           cat > "$DIR/MainActivity.java" <<'JAVA'
           package com.hikkistudio.fit.experimental;
           import android.os.Bundle;
+          import android.content.Intent;
           import com.getcapacitor.BridgeActivity;
           public class MainActivity extends BridgeActivity {
             @Override public void onCreate(Bundle state) {
               registerPlugin(HikkiBackup.class);
               super.onCreate(state);
+            }
+            @Override public void onResume() {
+              super.onResume();
+              TrainingAlarm.foregroundChanged(this, true);
+            }
+            @Override public void onNewIntent(Intent intent) {
+              setIntent(intent);
+              super.onNewIntent(intent);
+            }
+            @Override public void onPause() {
+              TrainingAlarm.foregroundChanged(this, false);
+              super.onPause();
             }
           }
           JAVA
@@ -73,6 +86,18 @@ jobs:
           for permission in ["android.permission.SCHEDULE_EXACT_ALARM","android.permission.RECEIVE_BOOT_COMPLETED"]:
               if permission not in s:
                   s=s.replace("</manifest>",f'<uses-permission android:name="{permission}" />\n</manifest>')
+          if "android:name=\".TrainingAlarm\"" not in s:
+              s=s.replace("</application>", '<receiver android:name=".TrainingAlarm" android:exported="false" />\n</application>')
+          reminder_receiver = """<receiver android:name=".WorkoutReminder" android:exported="false">
+            <intent-filter>
+              <action android:name="android.intent.action.BOOT_COMPLETED" />
+              <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+              <action android:name="android.intent.action.TIME_SET" />
+              <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+          </receiver>"""
+          if "android:name=\".WorkoutReminder\"" not in s:
+              s=s.replace("</application>", reminder_receiver + "</application>")
           p.write_text(s)
           PY
       - run: npx cap sync android

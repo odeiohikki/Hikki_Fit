@@ -1,19 +1,67 @@
 "use strict";
 
 const FitTraining = (() => {
+  const section = $("training");
   const panel = el("div", "", "fit-session");
-  const status = el("p", "", "muted");
+  const status = el("p", "", "fit-hud-label");
   const clock = el("output", "", "timer-display");
-  clock.setAttribute("aria-live", "off");
+  const ring = el("div", "", "fit-rest-ring");
+  const indicators = el("div", "", "fit-hud-indicators");
+  const seriesBar = el("div", "", "fit-series-bar");
+  const nextLabel = el("p", "", "fit-rest-next");
   const controls = el("div", "", "fit-training-controls");
   const oldCard = $("completeExercise").parentElement;
-  for (const id of ["timerArea", "completeExercise", "nextExercise", "restButton"]) $(id).hidden = true;
   const instructions = el("details");
   instructions.append(el("summary", "Instruções"), $("exerciseInstructions"));
+  const demo = button("Ampliar demonstração", "text-btn", amplifyDemo);
+  trainingMediaSection.append(demo);
   trainingMediaSection.after(instructions);
-  panel.append(status, clock, controls);
+  for (const id of ["timerArea", "completeExercise", "nextExercise", "restButton"]) $(id).hidden = true;
+  const head = el("header", "", "fit-hud-header");
+  const pauseButton = $("backTraining");
+  pauseButton.textContent = "Pausar";
+  pauseButton.setAttribute("aria-label", "Pausar e sair");
+  const options = button("⋯", "secondary-btn", () => openOptions());
+  options.setAttribute("aria-label", "Opções da sessão");
+  head.append($("trainingName"), pauseButton, options);
+  section.prepend(head);
+  $("currentExerciseName").after(indicators, seriesBar);
+  $("currentExerciseDetails").hidden = true;
+  ring.append(clock);
+  panel.append(status, ring, nextLabel);
   oldCard.append(panel);
-  $("backTraining").textContent = "Pausar e sair";
+  section.append(controls);
+  section.classList.add("fit-hud");
+
+  function openOptions() {
+    const menu = Fit.dialog("Opções da sessão");
+    menu.append(button("Encerrar sessão", "danger-btn", () => {
+      menu.close();
+      if (confirm("Encerrar a sessão e revisar o que foi realizado?")) summary(true);
+    }));
+  }
+
+  async function amplifyDemo() {
+    const current = live();
+    const item = current?.items[current.index];
+    if (!item) return;
+    try {
+      const media = await getExerciseMedia(item.id);
+      if (!media || live()?.id !== current.id || live()?.index !== current.index) return;
+      const url = getMediaSource(media);
+      const player = createMediaElement(media, url);
+      player.classList.add("fit-media-large");
+      const modal = Fit.dialog("Demonstração · " + item.name, player);
+      modal.classList.add("fit-demo-dialog");
+      modal.addEventListener("close", () => {
+        player.querySelectorAll?.("video").forEach(video => video.pause());
+        if (player instanceof HTMLVideoElement) player.pause();
+        if (media.kind === "file") URL.revokeObjectURL(url);
+      }, { once: true });
+    } catch (_) {
+      toast("Não foi possível abrir a demonstração.");
+    }
+  }
   let mediaIdentity = "";
   let renderIdentity = "";
   let finalizing = false;
@@ -77,7 +125,7 @@ const FitTraining = (() => {
     if (persist(first)) show();
   };
 
-  function signal(kind, text) {
+  function signal(text) {
     toast(text);
     const preferences = Fit.state.settings;
     if (preferences.vibration) navigator.vibrate?.(180);
@@ -100,6 +148,7 @@ const FitTraining = (() => {
   }
 
   function stopRest() {
+    window.FitNotifications?.cancelTimer();
     const current = live();
     if (persist({ ...current, restMs: restElapsed(current), restStarted: null, restDeadline: null })) renderTraining();
   }
@@ -113,6 +162,7 @@ const FitTraining = (() => {
     next.performed = { ...current.performed, [current.index]: record };
     next.undo = snapshotTransition(current);
     if (persist(next)) {
+      window.FitNotifications?.cancelTimer();
       renderTraining();
       if (next.restDeadline) window.FitNotifications?.scheduleTimer(next.restDeadline, "Descanso concluído");
     }
@@ -147,6 +197,7 @@ const FitTraining = (() => {
     };
     if (persist(next)) {
       if (next.restDeadline > now) window.FitNotifications?.scheduleTimer(next.restDeadline, "Descanso concluído");
+      else if (next.timerDeadline > now) window.FitNotifications?.scheduleTimer(next.timerDeadline, "Série cronometrada concluída");
       show();
     }
   }
@@ -295,7 +346,8 @@ const FitTraining = (() => {
     const identity = [current.id, current.index, item.id].join("/");
     if (mediaIdentity !== identity) {
       mediaIdentity = identity;
-      $("exerciseInstructions").textContent = item.description || "Sem instruções cadastradas.";
+      $("exerciseInstructions").textContent = item.description || "";
+      instructions.open = false;
       void updateTrainingMedia();
     }
     const percent = current.done ? 100 : Math.round(current.index / current.items.length * 100);
@@ -308,13 +360,36 @@ const FitTraining = (() => {
     const deadline = current.restDeadline || current.timerDeadline;
     const seconds = deadline ? Math.ceil(Math.max(0, deadline - Date.now()) / 1000) :
       Math.ceil((current.remaining ?? (item.duration || 0) * 1000) / 1000);
-    clock.hidden = !(deadline || item.type === "time") || current.done;
+    const resting = Boolean(current.restDeadline);
+    section.classList.toggle("fit-hud-rest", resting);
+    ring.hidden = !(deadline || item.type === "time") || current.done;
+    if (resting) {
+      const total = Math.max(1, current.restDeadline - current.restStarted);
+      ring.style.setProperty("--remaining", Math.min(100, Math.max(0, (current.restDeadline - Date.now()) / total * 100)) + "%");
+    }
     clock.textContent = formatTime(seconds);
     status.textContent = current.done ? "Sessão pronta para salvar" :
-      current.restDeadline ? `Descanso · a seguir: ${item.name}, série ${current.series}` : `Série ${current.series} de ${item.sets}`;
+      resting ? "Descanso" : item.type === "time" ? "Cronômetro da série" : "";
+    status.hidden = !status.textContent;
+    nextLabel.hidden = !resting;
+    nextLabel.textContent = resting ? `A seguir: ${item.name} · série ${current.series} de ${item.sets}` : "";
     const key = [identity, current.series, Boolean(current.restDeadline), Boolean(current.timerDeadline), current.done, Boolean(current.undo), Fit.state.settings.mode].join("/");
     if (key === renderIdentity) return;
     renderIdentity = key;
+    $("currentExerciseName").hidden = resting;
+    indicators.hidden = resting;
+    seriesBar.hidden = resting;
+    instructions.hidden = resting || !item.description?.trim();
+    indicators.replaceChildren(
+      el("span", item.type === "time" ? formatTime(item.duration) + " por série" : item.reps + " repetições"),
+      el("span", `Série ${Math.min(current.series, item.sets)} de ${item.sets}`)
+    );
+    const performed = current.progress[current.index] || 0;
+    seriesBar.replaceChildren(el("progress"));
+    const progress = seriesBar.firstElementChild;
+    progress.max = item.sets;
+    progress.value = performed;
+    progress.setAttribute("aria-label", `${performed} de ${item.sets} séries registradas`);
     controls.replaceChildren();
     if (current.done) controls.append(button("Ver resumo", "primary-btn", () => summary(false)));
     else if (current.restDeadline) {
@@ -349,21 +424,32 @@ const FitTraining = (() => {
       window.FitNotifications?.cancelTimer();
       if (persist({ ...live().undo, undo: null, timerDeadline: null })) renderTraining();
     }));
-    controls.append(button("Encerrar sessão", "text-btn", () => summary(true)));
+
   };
 
-  function tick() {
+  let advancing = false;
+  async function tick() {
     const current = session && live();
-    if (!current) return;
+    if (!current || document.hidden || advancing) return;
     const now = Date.now();
-    if (current.restDeadline && now >= current.restDeadline) {
-      stopRest();
-      signal("timer", "Descanso concluído");
-      if (Fit.state.settings.autoTimer && live().items[live().index].type === "time") toggleTimer();
-    } else if (current.timerDeadline && now >= current.timerDeadline) {
-      if (persist({ ...current, timerDeadline: null, remaining: 0 })) {
-        signal("timer", "Série cronometrada concluída");
-        complete();
+    const deadline = current.restDeadline || current.timerDeadline;
+    if (deadline && now >= deadline) {
+      advancing = true;
+      try {
+        const delivered = await window.FitNotifications?.consumeTimer(deadline);
+        if (!session || live()?.id !== current.id || (live().restDeadline || live().timerDeadline) !== deadline) return;
+        const signalHere = !document.hidden && !delivered && Date.now() - deadline < 2400;
+        if (current.restDeadline) {
+          stopRest();
+          if (signalHere) signal("Descanso concluído");
+          if (!live().restDeadline && Fit.state.settings.autoTimer && live().items[live().index].type === "time") toggleTimer();
+        } else if (persist({ ...current, timerDeadline: null, remaining: 0 })) {
+          window.FitNotifications?.cancelTimer();
+          if (signalHere) signal("Série cronometrada concluída");
+          complete();
+        }
+      } finally {
+        advancing = false;
       }
     }
     renderTraining();
