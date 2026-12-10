@@ -104,6 +104,6 @@ const FitAlternatives = (() => {
     }).sort((a, b) => b.rank - a.rank || a.exercise.name.localeCompare(b.exercise.name, "pt-BR"));
   }
 
-  return { groups, patterns, goals, levels, impactLevels, traits, suggest };
+  return { groups, patterns, goals, levels, impactLevels, traits, eligible, suggest };
 })();
 if (typeof module !== "undefined") module.exports = FitAlternatives;

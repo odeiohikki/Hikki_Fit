@@ -48,6 +48,8 @@ const FitMeasures = (() => {
   }
 
   let selected = weight;
+  let period = "all";
+  let end = "", start = "";
   function edit(item) {
     const kind = Fit.selectField("Medição", kinds, item?.kind || selected);
     const date = Fit.inputField("Data", "date", item?.date || dateKey(new Date()), { required: "", max: dateKey(new Date()) });
@@ -83,12 +85,42 @@ const FitMeasures = (() => {
     latest.append(el("p", "Último peso", "muted"), el("strong", lastWeight ? number.format(lastWeight.value) + " kg" : "Sem registro"));
     if (lastWeight) latest.append(el("p", dateLabel(lastWeight.date), "muted"));
     const types = Fit.selectField("Acompanhar", kinds, selected);
-    types.input.onchange = () => { selected = types.input.value; render(); types.input.focus(); };
-    const items = ordered(selected);
+    types.input.onchange = () => { selected = types.input.value; render(); page.querySelector('[aria-label="Acompanhar"]').focus(); };
+    const range = Fit.selectField("Período", [["all", "Todo o histórico"], ["30", "Últimos 30 dias"], ["90", "Últimos 90 dias"],
+      ["365", "Últimos 365 dias"], ["custom", "Intervalo personalizado"]], period);
+    const filters = el("div", "", "fit-measure-filters");
+    filters.append(types.wrapper, range.wrapper);
+    range.input.onchange = () => {
+      period = range.input.value;
+      render();
+      page.querySelector('[aria-label="Período"]').focus();
+    };
+    let from = "", through = "";
+    if (period === "custom") {
+      from = start;
+      through = end;
+      for (const [key, field] of [["start", Fit.inputField("Data inicial", "date", start, end ? { max: end } : {})],
+        ["end", Fit.inputField("Data final", "date", end, start ? { min: start } : {})]]) {
+        filters.append(field.wrapper);
+        field.input.onchange = () => {
+          if (!field.input.checkValidity()) return field.input.reportValidity();
+          if (key === "start") start = field.input.value;
+          else end = field.input.value;
+          render();
+          page.querySelector('[aria-label="' + (key === "start" ? "Data inicial" : "Data final") + '"]').focus();
+        };
+      }
+    } else if (period !== "all") {
+      const today = new Date();
+      through = dateKey(today);
+      today.setDate(today.getDate() - (Number(period) - 1));
+      from = dateKey(today);
+    }
+    const items = ordered(selected).filter(item => (!from || item.date >= from) && (!through || item.date <= through));
     const section = el("section", "", "card");
     section.append(el("h3", "Evolução"));
     if (items.length > 1) section.append(chart(items, selected));
-    else section.append(el("p", items.length ? "Registre outra medição para ver a evolução." : "Nenhuma medição deste tipo.", "muted"));
+    else section.append(el("p", items.length ? "Registre outra medição para ver a evolução." : "Nenhuma medição deste tipo no período selecionado.", "muted"));
     const historyList = el("section");
     historyList.append(el("h3", "Histórico"));
     for (const item of items) {
@@ -101,7 +133,7 @@ const FitMeasures = (() => {
       })));
       historyList.append(row);
     }
-    page.replaceChildren(header, latest, Fit.actions(button("Registrar medição", "primary-btn", () => edit())), types.wrapper, section, historyList);
+    page.replaceChildren(header, latest, Fit.actions(button("Registrar medição", "primary-btn", () => edit())), filters, section, historyList);
   }
 
   function evolution() {

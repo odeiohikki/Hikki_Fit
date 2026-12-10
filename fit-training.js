@@ -245,7 +245,33 @@ const FitTraining = (() => {
       [...library, ...catalog], Fit.state.profile.limits);
     const list = el("div", "", "exercise-list");
     const search = Fit.inputField("Filtrar alternativas", "search", "");
-    const modal = Fit.dialog("Trocar exercício", el("p", "Confira as diferenças de posição, equipamento e carga antes de escolher.", "muted"), search.wrapper, list);
+    const modal = Fit.dialog("Trocar exercício", el("p", "Exercício original: " + item.name), el("p", "Confira as diferenças de posição, equipamento e carga antes de escolher.", "muted"), search.wrapper, list);
+    modal.append(button("Escolher na biblioteca", "secondary-btn", () => {
+      const filter = Fit.inputField("Buscar na biblioteca", "search", "");
+      const results = el("div", "", "exercise-list");
+      const picker = Fit.dialog("Escolher na biblioteca", el("p", "Escolha manual. Estes exercícios podem ter objetivos ou intensidade diferentes.", "muted"),
+        filter.wrapper, results);
+      function refresh() {
+        const query = filter.input.value.toLocaleLowerCase("pt-BR").trim();
+        const entries = library.filter(({exercise, config}) => exercise.id !== item.id && !config.archived &&
+          exercise.name.toLocaleLowerCase("pt-BR").includes(query)).flatMap(({ exercise, config }) => {
+            const candidate = FitAlternatives.traits(exercise, config);
+            if (!FitAlternatives.eligible(candidate, Fit.state.profile.limits)) return [];
+            const card = el("article", "", "card");
+            card.append(el("h3", exercise.name), el("p", [...candidate.groups, candidate.position,
+              candidate.equipment, FitExercises.describe(exercise)].filter(Boolean).join(" · "), "muted"),
+              button("Revisar escolha manual", "secondary-btn", () => {
+                picker.close();
+                configure({ exercise, candidate, shared: false, manual: true });
+              }));
+            return [card];
+          });
+        results.replaceChildren(...entries);
+        if (!entries.length) results.append(el("p", "Nenhum exercício atende à busca e aos seus limites.", "muted"));
+      }
+      filter.input.oninput = refresh;
+      refresh();
+    }));
     function draw() {
       const query = search.input.value.toLocaleLowerCase("pt-BR");
       const visible = suggested.filter(({ exercise }) => exercise.name.toLocaleLowerCase("pt-BR").includes(query));
@@ -265,7 +291,7 @@ const FitTraining = (() => {
     }
 
     function configure(candidate) {
-      const { exercise, shared } = candidate;
+      const { exercise, shared, manual } = candidate;
       const sets = Fit.inputField("Séries", "number", exercise.sets, { required: "", min: 1, max: 100 });
       const quantity = Fit.inputField(exercise.type === "time" ? "Duração (s)" : "Repetições", "number",
         exercise.type === "time" ? exercise.duration : exercise.reps, { required: "", min: 1, max: exercise.type === "time" ? 86400 : 10000 });
@@ -275,7 +301,7 @@ const FitTraining = (() => {
       sessionOnly.type = permanent.type = "submit";
       form.append(sets.wrapper, quantity.wrapper, Fit.actions(sessionOnly, permanent));
       const review = Fit.dialog(exercise.name, el("p", exercise.description || "Sem instruções cadastradas."),
-        el("p", shared ? "Objetivo e movimento semelhantes. A intensidade pode mudar." : "Confira a adequação desta alternativa vinculada antes de prosseguir.", "muted"), form);
+        el("p", shared ? "Objetivo e movimento semelhantes. A intensidade pode mudar." : manual ? "Escolha manual. A equivalência com o exercício original não foi verificada." : "Confira a adequação desta alternativa vinculada antes de prosseguir.", "muted"), form);
       form.onsubmit = async event => {
         event.preventDefault();
         const saveInRoutine = event.submitter === permanent;
@@ -424,10 +450,10 @@ const FitTraining = (() => {
     }
     clock.textContent = formatTime(seconds);
     status.textContent = current.done ? "Sessão pronta para salvar" :
-      resting ? "Descanso" : item.type === "time" ? "Cronômetro da série" : "";
+      resting ? "Descanso · " + ({ required: "Obrigatório", flexible: "Flexível", manual: "Manual" })[Fit.state.settings.mode] : item.type === "time" ? "Cronômetro da série" : "";
     status.hidden = !status.textContent;
     nextLabel.hidden = !resting;
-    nextLabel.textContent = resting ? `A seguir: ${item.name} · série ${current.series} de ${item.sets}` : "";
+    nextLabel.textContent = resting ? `A seguir: ${item.name} · série ${current.series} de ${item.sets} · ${item.type === "time" ? formatTime(item.duration) : item.reps + " repetições"}` : "";
     const key = [identity, current.series, Boolean(current.restDeadline), Boolean(current.timerDeadline), current.done, Boolean(current.undo), Fit.state.settings.mode].join("/");
     if (key === renderIdentity) return;
     renderIdentity = key;
