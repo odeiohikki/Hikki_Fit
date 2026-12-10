@@ -108,3 +108,10 @@ details > summary { cursor: pointer; padding: 10px 0; min-height: 44px; }
 .fit-hud .fit-training-controls button:not(.primary-btn) { flex: 1 1 auto; min-height: 44px; padding: 6px 9px; font-size: .84rem; }
 .fit-hud details > summary { min-height: 36px; padding: 7px 0; }
 .fit-demo-dialog .fit-media-large, .fit-demo-dialog img, .fit-demo-dialog video { display: block; max-width: 100%; max-height: 78dvh; margin: auto; object-fit: contain; }
+.fit-hud .timer-display { color: var(--accent); }
+.fit-hud-header .text-btn { color: var(--text); }
+.fit-series-bar progress { display: block; margin-top: 8px; }
+.fit-measures fieldset, .fit-dialog fieldset { min-width: 0; border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin: 12px 0; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

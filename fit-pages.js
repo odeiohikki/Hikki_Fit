@@ -50,7 +50,10 @@
       }));
     }));
     weekly.replaceChildren(el("h3", "Esta semana"), FitRoutine.week(date.getDay(), FitRoutine.selectDay));
-    for (const block of Object.values(blocks).filter(Boolean)) block.hidden = true;
+    for (const block of Object.values(blocks).filter(Boolean)) {
+      block.hidden = true;
+      if (!block.isConnected) home.append(block);
+    }
     for (const key of Fit.state.home) {
       const block = blocks[key];
       if (!block || (key === "tips" && !Fit.state.settings.tips)) continue;
@@ -119,7 +122,7 @@
       if (kind === "boolean") {
         const item = Fit.field(label, el("input"));
         item.input.type = "checkbox";
-        item.input.checked = Boolean(current);
+        item.input.checked = current ?? ["levelMotion", "rewardMotion"].includes(key);
         return [key, kind, item];
       }
       return [key, kind, Fit.inputField(label, kind, current, options)];
@@ -147,7 +150,9 @@
 
   setting("Aparência", () => prefs("Aparência", [
     ["theme", "Tema", "select", [...Object.keys(FitModel.themes), "Sistema"]],
-    ["reducedMotion", "Reduzir animações", "boolean"]
+    ["reducedMotion", "Reduzir animações", "boolean"],
+    ["levelMotion", "Animar subida de nível", "boolean"],
+    ["rewardMotion", "Animar novas conquistas", "boolean"]
   ], themeNow));
 
   setting("Tela inicial", () => {
@@ -267,7 +272,7 @@
   });
 
   setting("Sobre", () => nativeAboutButton ? nativeAboutButton.click() :
-    Fit.dialog("Sobre o Hikki Fit", el("p", "3.0.0-rc.1 · Hikki Studio"), el("p", "Seu treino, seu ritmo.")));
+    Fit.dialog("Sobre o Hikki Fit", el("p", "3.0.0-rc.2 · Hikki Studio"), el("p", "Seu treino, seu ritmo.")));
   nativeAbout?.remove();
   remindersCard.remove();
   backupCard.remove();
@@ -412,7 +417,7 @@
       button("Testar ícone de conquista", "secondary-btn", () => void window.FitNotifications.alert("trophy", "Teste de conquista")),
       button("Testar ícone de backup", "secondary-btn", () => void window.FitNotifications.alert("backup", "Teste de backup")),
       button("Exportar diagnóstico", "secondary-btn", () => Fit.download("hikki-fit-diagnostico.json", JSON.stringify({
-        version: "3.0.0-rc.1", schema: Fit.state.version, support: { indexedDB: !!window.indexedDB, crypto: !!window.crypto?.subtle }
+        version: "3.0.0-rc.2", schema: Fit.state.version, support: { indexedDB: !!window.indexedDB, crypto: !!window.crypto?.subtle }
       }))));
   }
 

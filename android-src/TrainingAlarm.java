@@ -97,13 +97,15 @@ public final class TrainingAlarm extends BroadcastReceiver {
             boolean vibration = preferences.getBoolean("vibration", true);
             NotificationManager manager = context.getSystemService(NotificationManager.class);
             String channelId = "hikki_training_rc2_" + (sound ? "s" : "q") + (vibration ? "v" : "n");
-            NotificationChannel channel = new NotificationChannel(channelId, "Temporizadores",
-                    sound || vibration ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_LOW);
-            channel.enableVibration(vibration);
-            channel.setSound(sound ? RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) : null,
-                    new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
-            channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
-            manager.createNotificationChannel(channel);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                NotificationChannel channel = new NotificationChannel(channelId, "Temporizadores",
+                        sound || vibration ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_LOW);
+                channel.enableVibration(vibration);
+                channel.setSound(sound ? RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) : null,
+                        new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build());
+                channel.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+                manager.createNotificationChannel(channel);
+            }
 
             Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
             PendingIntent open = PendingIntent.getActivity(context, ID, launch, PendingIntent.FLAG_IMMUTABLE);
@@ -116,6 +118,9 @@ public final class TrainingAlarm extends BroadcastReceiver {
                     .setAutoCancel(true)
                     .setOnlyAlertOnce(true)
                     .setTimeoutAfter(MAX_DELAY_MS);
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                notification.setDefaults((sound ? Notification.DEFAULT_SOUND : 0) | (vibration ? Notification.DEFAULT_VIBRATE : 0));
+            }
             manager.notify(ID, notification.build());
             preferences.edit().putLong("delivered", due).commit();
         }

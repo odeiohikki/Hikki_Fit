@@ -24,7 +24,7 @@
  button('Diagnóstico',async()=>{const p=await notifications.checkPermissions();const e=await notifications.checkExactNotificationSetting();const pending=await notifications.getPending();return 'Notificações: '+p.display+' • Alarmes exatos: '+e.exact_alarm+' • Pendentes: '+pending.notifications.map(n=>n.id).join(', ')+' • '+(JSON.parse(localStorage.getItem('hikki_native_log')||'[]').slice(-5).join(' | '));});
  button('Cancelar notificações de teste',async()=>{await notifications.cancel({notifications:ids.map(id=>({id}))});log('Testes cancelados');return 'Testes cancelados.';});
  const about=document.createElement('section');about.className='card';
- const version=document.createElement('button');version.type='button';version.className='secondary-btn wide';version.textContent='Hikki Fit 3.0.0-rc.1 • Hikki Studio';
+ const version=document.createElement('button');version.type='button';version.className='secondary-btn wide';version.textContent='Hikki Fit 3.0.0-rc.2 • Hikki Studio';
  const hint=document.createElement('p');hint.className='muted small';hint.setAttribute('aria-live','polite');
  const dev=document.createElement('section');dev.className='card';dev.id='developerMenu';
  const title=document.createElement('h3');title.textContent='🛠 Menu de desenvolvedor';

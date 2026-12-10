@@ -358,6 +358,7 @@ const FitTraining = (() => {
       saveResult.disabled = true;
       try {
         const previous = calcularNivel();
+        const rewardsBefore = $("hikkiAchievements")?.querySelectorAll(".unlocked").length || 0;
         const next = results.length && !history.some(item => item.id === current.id)
           ? [...history, {
               id: current.id, workoutId: current.workoutId, name: current.name,
@@ -375,7 +376,16 @@ const FitTraining = (() => {
         modal.close();
         showPage("home");
         const after = calcularNivel();
-        if (after.nivel > previous.nivel) window.FitNotifications?.alert("trophy", `Você alcançou o nível ${after.nivel}!`);
+        const newLevel = after.nivel > previous.nivel;
+        const newReward = ($("hikkiAchievements")?.querySelectorAll(".unlocked").length || 0) > rewardsBefore;
+        if (newLevel || newReward) {
+          const text = newLevel ? `Você alcançou o nível ${after.nivel}!` : "Nova conquista desbloqueada!";
+          toast(text);
+          if (!Fit.state.settings.reducedMotion && (newLevel ? Fit.state.settings.levelMotion !== false : Fit.state.settings.rewardMotion !== false)) {
+            $("toast").animate([{ opacity: 0, transform: "translate(-50%, 8px)" }, { opacity: 1, transform: "translate(-50%, 0)" }], { duration: 210 });
+          }
+          window.FitNotifications?.alert("trophy", text);
+        }
       } finally {
         finalizing = false;
         saveResult.disabled = false;
