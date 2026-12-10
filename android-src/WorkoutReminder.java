@@ -182,6 +182,10 @@ public final class WorkoutReminder extends BroadcastReceiver {
         preferences(context).edit().putLong("lastPosted", System.currentTimeMillis()).apply();
     }
 
+    static long nextAlarm(Context context) {
+        return preferences(context).getLong("alarm_" + REMINDER, 0L);
+    }
+
     static long lastPosted(Context context) {
         return preferences(context).getLong("lastPosted", 0L);
     }

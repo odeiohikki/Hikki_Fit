@@ -37,10 +37,11 @@ public class HikkiBackup extends Plugin {
  @PluginMethod public void workoutReminderStatus(PluginCall call) {
   Intent intent = getActivity().getIntent();
   boolean start = intent != null && intent.getBooleanExtra("hikki_start_workout", false);
-  if (start) intent.removeExtra("hikki_start_workout");
+  if (start && call.getBoolean("consume", true)) intent.removeExtra("hikki_start_workout");
   JSObject data = new JSObject();
   data.put("start", start);
   data.put("posted", WorkoutReminder.lastPosted(getContext()));
+  data.put("next", WorkoutReminder.nextAlarm(getContext()));
   call.resolve(data);
  }
  @PluginMethod public void save(PluginCall call) {
@@ -48,7 +49,7 @@ public class HikkiBackup extends Plugin {
   if(name==null || call.getString("uri")==null){call.reject("Arquivo inválido");return;}
   Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);
   intent.addCategory(Intent.CATEGORY_OPENABLE);
-  intent.setType("application/json");
+  intent.setType(name.endsWith(".txt") ? "text/plain" : "application/json");
   intent.putExtra(Intent.EXTRA_TITLE,name);
   startActivityForResult(call,intent,"saved");
  }

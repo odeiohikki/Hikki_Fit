@@ -83,6 +83,9 @@ const Fit = (() => {
   }
 
   function download(name, content, mime = "application/json") {
+    if (window.hikkiNativeSaveText) {
+      return window.hikkiNativeSaveText(name, content).catch(() => toast("Salvamento não concluído."));
+    }
     const url = URL.createObjectURL(new Blob([content], { type: mime }));
     const link = el("a");
     link.href = url;

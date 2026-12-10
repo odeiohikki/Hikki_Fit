@@ -244,6 +244,8 @@
     })
   ));
 
+  const isExport = name => /^hikki-fit-(?:backup-v[23]-\d{4}-\d{2}-\d{2}\.json|relatorio\.(?:txt|json)|diagnostico\.json)$/.test(name)
+    || name === "exercicios.hikkifit";
   setting("Armazenamento", async () => {
     const modal = Fit.dialog("Armazenamento", el("p", "Calculando armazenamento local…"));
     try {
@@ -257,12 +259,26 @@
       const bytes = Object.keys(localStorage).reduce((total, key) => total + new Blob([localStorage.getItem(key)]).size, 0);
       const localMedia = media.reduce((total, item) => total + (item?.blob?.size || 0), 0);
       modal.querySelector("p").textContent = `Dados e preferências: ${(bytes / 1024).toFixed(1)} KiB · Mídias: ${(localMedia / 1048576).toFixed(2)} MiB`;
+      const storage = window.Capacitor?.Plugins?.Filesystem;
+      if (storage) {
+        const fileSize = async (directory, filter) => {
+          const { files } = await storage.readdir({ path: "", directory });
+          return files.filter(item => filter(item.name)).reduce((total, item) => total + (item.size || 0), 0);
+        };
+        try {
+          const copies = await fileSize("DATA", name => ["hikki-pre-restore.json", "hikki-automatic.json"].includes(name));
+          const cache = await fileSize("CACHE", isExport);
+          modal.append(el("p", `Cópias privadas: ${(copies / 1048576).toFixed(2)} MiB · Cache de exportações: ${(cache / 1048576).toFixed(2)} MiB`));
+        } catch (_) {
+          modal.append(el("p", "O Android não informou o tamanho dos arquivos privados.", "muted"));
+        }
+      }
       modal.append(button("Gerenciar mídias na biblioteca", "secondary-btn", () => { modal.close(); showPage("exercises"); }),
         button("Limpar cache de exportações", "secondary-btn", async () => {
           const fs = window.Capacitor?.Plugins?.Filesystem;
           if (!fs) return toast("Cache nativo indisponível neste ambiente.");
           const { files } = await fs.readdir({ path: "", directory: "CACHE" });
-          await Promise.all(files.filter(item => /^hikki-fit-backup-v[23]-\d{4}-\d{2}-\d{2}\.json$/.test(item.name))
+          await Promise.all(files.filter(item => isExport(item.name))
             .map(item => fs.deleteFile({ path: item.name, directory: "CACHE" })));
           toast("Cache de exportações limpo.");
         }));

@@ -115,3 +115,25 @@ details > summary { cursor: pointer; padding: 10px 0; min-height: 44px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+/* A arte usa os atributos legados; IDs e critérios de desbloqueio permanecem iguais. */
+[data-banner="noite"] {
+  background: radial-gradient(circle at 78% 35%, #e2c6ff 0 8%, transparent 8.5%),
+    radial-gradient(circle at 15% 40%, #e2c6ff 0 1px, transparent 2px),
+    radial-gradient(circle at 62% 22%, #fff 0 1px, transparent 2px), linear-gradient(165deg, #23143f, #583883);
+}
+[data-banner="aurora"] {
+  background: radial-gradient(ellipse at 65% 118%, #98d7bd 0, transparent 62%),
+    radial-gradient(ellipse at 85% 99%, #9b73ca 0, transparent 45%), linear-gradient(160deg, #172140, #365b72);
+}
+[data-banner="lua"] {
+  background: radial-gradient(circle at 74% 43%, #fcf0c3 0 12%, #fff1c241 13% 15%, transparent 16%),
+    radial-gradient(ellipse at 46% 180%, #9f91c2, transparent 70%), #222445;
+}
+[data-banner="cosmos"] {
+  background: radial-gradient(circle at 28% 36%, #f1cbff 0 1px, transparent 2px),
+    radial-gradient(ellipse at 38% 18%, #bc81dd 0, transparent 42%),
+    radial-gradient(ellipse at 78% 81%, #598cd0 0, transparent 52%), #211335;
+}
+[data-frame="simples"], [data-frame="esmeralda"], [data-frame="lunar"], [data-frame="estelar"] {
+  outline-offset: 3px; box-shadow: 0 0 0 1px var(--surface), 0 0 14px color-mix(in srgb, var(--frame), transparent 42%);
+}

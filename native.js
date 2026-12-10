@@ -21,7 +21,7 @@
  button('Agendar teste em 5 minutos',()=>schedule(300000,ids[2]));
  button('Agendar teste em 15 minutos',()=>schedule(900000,ids[3]));
  button('Permitir alarmes exatos',async()=>{const p=await notifications.changeExactNotificationSetting();return 'Alarmes exatos: '+p.exact_alarm;});
- button('Diagnóstico',async()=>{const p=await notifications.checkPermissions();const e=await notifications.checkExactNotificationSetting();const pending=await notifications.getPending();return 'Notificações: '+p.display+' • Alarmes exatos: '+e.exact_alarm+' • Pendentes: '+pending.notifications.map(n=>n.id).join(', ')+' • '+(JSON.parse(localStorage.getItem('hikki_native_log')||'[]').slice(-5).join(' | '));});
+ button('Diagnóstico',async()=>{const p=await notifications.checkPermissions();const e=await notifications.checkExactNotificationSetting();const pending=await notifications.getPending();const plan=await plugins.HikkiBackup.workoutReminderStatus({consume:false});return 'Próximo treino: '+(plan.next?new Date(plan.next).toLocaleString('pt-BR'):'sem alarme')+' • Notificações: '+p.display+' • Alarmes exatos: '+e.exact_alarm+' • Pendentes: '+pending.notifications.map(n=>n.id).join(', ')+' • '+(JSON.parse(localStorage.getItem('hikki_native_log')||'[]').slice(-5).join(' | '));});
  button('Cancelar notificações de teste',async()=>{await notifications.cancel({notifications:ids.map(id=>({id}))});log('Testes cancelados');return 'Testes cancelados.';});
  const about=document.createElement('section');about.className='card';
  const version=document.createElement('button');version.type='button';version.className='secondary-btn wide';version.textContent='Hikki Fit 3.0.0-rc.2 • Hikki Studio';
@@ -71,6 +71,10 @@
 
  // Existing browser reminder UI remains available for in-app reminders only.
  const old=document.getElementById('enableNotifications');if(old)old.hidden=true;
+ window.hikkiNativeSaveText=async (name,data)=>{
+   const file=await plugins.Filesystem.writeFile({path:name,data,directory:"CACHE",encoding:"utf8"});
+   await plugins.HikkiBackup.save({uri:file.uri,name});
+ };
  window.hikkiNativeExport=async (value,share=false,name='hikki-fit-backup-v2-'+new Date().toISOString().slice(0,10)+'.json')=>{
  const file=await plugins.Filesystem.writeFile({path:name,data:JSON.stringify(value),directory:'CACHE',encoding:'utf8'});
  if(!share){const result=await plugins.HikkiBackup.save({uri:file.uri,name});localStorage.setItem('hikki_last_backup',String(Date.now()));checkBackup();return result;}
