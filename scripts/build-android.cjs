@@ -1,7 +1,7 @@
 const fs=require('node:fs');const path=require('node:path');
 const root=path.resolve(__dirname,'..'), out=path.join(root,'www');
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out);
-for(const name of ['index.html','style.css','script.js','media.js','final.js','icon.svg','native.js','journey.js','android-restore.js','android-start.js'])fs.copyFileSync(path.join(root,name),path.join(out,name));
+for(const name of ['index.html','style.css','script.js','media.js','final.js','icon.svg','native.js','journey.js','android-restore.js','android-start.js','fit-model.js'])fs.copyFileSync(path.join(root,name),path.join(out,name));
 let html=fs.readFileSync(path.join(out,'index.html'),'utf8');
 const scripts = ['script.js', 'media.js', 'final.js', 'push.js'];
 for (const script of scripts) {
@@ -11,7 +11,7 @@ for (const script of scripts) {
 }
 if (!html.includes('<div class="app">')) throw Error('Contêiner Android ausente');
 html = html.replace(/<link[^>]+rel="manifest"[^>]*>/, '')
-  .replace('</head>', '<script src="android-restore.js" defer></script><script src="android-start.js" defer></script></head>')
+  .replace('</head>', '<script src="fit-model.js" defer></script><script src="android-restore.js" defer></script><script src="android-start.js" defer></script></head>')
   .replace('<div class="app">', '<p id="android-recovery" role="status">Abrindo dados…</p><div class="app" inert>');
 fs.writeFileSync(path.join(out,'index.html'),html);
 let final=fs.readFileSync(path.join(out,'final.js'),'utf8');

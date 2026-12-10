@@ -5,6 +5,7 @@
   const app = document.querySelector(".app");
   try {
     await AndroidRestore.recover();
+    FitModel.migrate(localStorage);
     for (const source of ["script.js", "media.js", "final.js", "journey.js", "native.js"]) {
       await new Promise((resolve, reject) => {
         const script = document.createElement("script");
