@@ -50,8 +50,10 @@ const AndroidRestore = (() => {
       apply(journal.next);
       await transact("readwrite", store => {
         // Aborting this transaction preserves both the previous media and the journal.
-        store.clear();
-        for (const [id, media] of journal.media) store.put(media, id);
+        if (Array.isArray(journal.media)) store.clear();
+        for (const [id, media] of (Array.isArray(journal.media) ? journal.media : journal.media?.upsert || [])) {
+          store.put(media, id);
+        }
         // Replay localStorage on the next launch even if it lost a pending disk write.
         store.put({ version: 1, committed: true, next: journal.next }, journalKey);
       });

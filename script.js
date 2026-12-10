@@ -877,7 +877,7 @@ $("backTraining").onclick = () => {
 };
 
 window.addEventListener("beforeunload", event => {
-  if (session) {
+  if (session && typeof FitTraining === "undefined") {
     event.preventDefault();
     event.returnValue = "";
   }
@@ -936,7 +936,7 @@ function renderHistory() {
     );
 
     card.append(
-      el("h3", record.name),
+      el("h3", record.name + (record.partial ? " · Sessão parcial" : "")),
 
       el(
         "p",
@@ -958,12 +958,16 @@ function renderHistory() {
       card.append(
         el(
           "div",
-          `✓ ${exercise.name}`,
+          `✓ ${exercise.name}${exercise.completedSets ? ` · ${exercise.completedSets}/${exercise.sets} séries` : ""}`,
           "workout-exercise-item"
         )
       );
     });
 
+    for (const item of record.skipped || []) card.append(el("p", "Pulado: " + item.name, "muted"));
+    if (record.substitutions?.length) card.append(el("p", `${record.substitutions.length} substituição(ões)`, "muted"));
+    if (record.difficulty) card.append(el("p", record.difficulty, "muted"));
+    if (record.notes) card.append(el("p", record.notes));
     list.append(card);
   });
 }
@@ -1704,7 +1708,7 @@ function calcularXpTreino(treino) {
     ? treino.exercises.length
     : 0;
 
-  return 50 + quantidadeExercicios * 10;
+  return (treino.partial ? 0 : 50) + quantidadeExercicios * 10;
 }
 
 // Calcula o XP usando o histórico de treinos.
