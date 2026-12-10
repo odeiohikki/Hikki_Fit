@@ -335,6 +335,13 @@ const FitTraining = (() => {
           window.FitNotifications?.cancelTimer();
           if (persist({ ...live(), timerDeadline: null, remaining: null })) renderTraining();
         }));
+      if (Fit.state.settings.mode === "manual" && item.rest > 0) controls.append(button("Descansar agora", "secondary-btn", () => {
+        const now = Date.now();
+        if (persist({ ...live(), restStarted: now, restDeadline: now + item.rest * 1000, timerDeadline: null })) {
+          window.FitNotifications?.scheduleTimer(live().restDeadline, "Descanso concluído");
+          renderTraining();
+        }
+      }));
       controls.append(button("Concluir série", "primary-btn", complete),
         button("Trocar exercício", "secondary-btn", substitute), button("Pular", "secondary-btn", skip));
     }

@@ -52,7 +52,10 @@ const FitExercises = (() => {
   const jumps = Fit.selectField("Saltos", [["", "Todos"], ["yes", "Com saltos"], ["no", "Sem saltos"]]);
   const mode = Fit.selectField("Biblioteca", [["mine", "Meus exercícios"], ["explore", "Explorar"], ["archive", "Arquivados"]], "mine");
   const filters = el("details");
-  filters.append(el("summary", "Filtros"), cat.wrapper, difficult.wrapper, pos.wrapper, impact.wrapper, equipment.wrapper, jumps.wrapper);
+  const prefs = Fit.field("Usar minhas preferências de exercício", el("input"));
+  prefs.input.type = "checkbox";
+  filters.append(el("summary", "Filtros"), cat.wrapper, difficult.wrapper, pos.wrapper, impact.wrapper, equipment.wrapper, jumps.wrapper, prefs.wrapper);
+
   $("addExerciseBtn").after(mode.wrapper, q.wrapper, filters);
 
   const fields = {
@@ -71,7 +74,14 @@ const FitExercises = (() => {
 
   const previousOpen = openExercise;
   openExercise = function (exercise) {
-    previousOpen(exercise);
+    const pending = previousOpen(exercise);
+    exerciseSubmit.disabled = Boolean(exercise);
+    if (exercise) {
+      const request = mediaEditRequest;
+      pending.then(loaded => {
+        if (loaded && request === mediaEditRequest) exerciseSubmit.disabled = false;
+      });
+    }
     const config = exercise ? Fit.config(exercise.id) : defaults;
     for (const [key, item] of Object.entries(fields)) {
       if (key === "jumps") item.input.checked = Boolean(config.jumps);
@@ -86,19 +96,40 @@ const FitExercises = (() => {
     }
   };
 
-  const previousSubmit = exerciseForm.onsubmit;
   exerciseForm.onsubmit = async function (event) {
-    const id = editingExercise;
-    const before = new Set(exercises.map(item => item.id));
+    event.preventDefault();
+    if (exerciseSubmit.disabled) return;
+    const id = editingExercise || crypto.randomUUID();
+    const name = $("exerciseName").value.trim();
+    const type = $("exerciseType").value;
+    const sets = $("exerciseSets").valueAsNumber;
+    const amount = $(type === "time" ? "exerciseDuration" : "exerciseReps").valueAsNumber;
+    if (!name || !Number.isInteger(sets) || !Number.isInteger(amount) || amount < 1 || sets < 1) return;
+    const exercise = { id, name, type, sets, description: $("exerciseDescription").value.trim(),
+      duration: type === "time" ? amount : null, reps: type === "reps" ? amount : null };
     const config = Object.fromEntries(Object.entries(fields).map(([key, item]) => [key, item.input.value]));
     config.jumps = fields.jumps.input.checked;
     config.rest = config.rest === "" ? null : Number(config.rest);
     config.alternatives = [...new Set(alternativeFields.map(item => item.input.value).filter(Boolean))];
-    await previousSubmit.call(this, event);
-    if (exerciseDialog.open) return;
-    const saved = id ?? exercises.find(item => !before.has(item.id))?.id;
-    if (saved) Fit.update(state => { state.exercise[saved] = { ...Fit.config(saved), ...config }; });
-    renderExercises();
+    const link = mediaLinkInput.value.trim();
+    if (link && !validMediaUrl(link)) return toast("Confira o link da demonstração.");
+    const selected = link ? { kind: "link", type: mediaLinkType.value, url: link } : mediaPending;
+    const next = editingExercise ? exercises.map(item => item.id === id ? exercise : item) : [...exercises, exercise];
+    exerciseSubmit.disabled = true;
+    try {
+      const media = selected ? { upsert: [[id, selected]] } : { delete: [id] };
+      if (!await Fit.write(state => {
+        state.exercise[id] = { ...Fit.config(id), ...config };
+      }, { [KEYS.exercises]: next }, media)) return;
+      exercises = next;
+      exerciseDialog.close();
+      renderExercises();
+      renderWorkouts();
+      renderHome();
+      toast("Exercício salvo.");
+    } finally {
+      exerciseSubmit.disabled = false;
+    }
   };
 
   function describe(item) {
@@ -177,9 +208,14 @@ const FitExercises = (() => {
     ));
   }
 
+  const keyMetadata = meta => [meta.category, meta.position, meta.equipment, meta.difficulty, meta.impact].filter(Boolean);
+
   function matches(item, meta) {
     const normalized = value => value.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/\p{Diacritic}/gu, "");
+    const activePreference = prefs.input.checked ? Fit.state.profile.preferences?.trim() || "" : "";
+    const lookup = normalized([item.name, ...keyMetadata(meta)].join(" "));
     return normalized(item.name).includes(normalized(q.input.value.trim())) &&
+      (!activePreference || normalized(activePreference).split(/[, ]+/).every(term => lookup.includes(term))) &&
       (!cat.input.value || cat.input.value === meta.category) &&
       (!difficult.input.value || difficult.input.value === meta.difficulty) &&
       (!pos.input.value || pos.input.value === meta.position) &&
@@ -206,6 +242,6 @@ const FitExercises = (() => {
     if (!visible.length) list.append(el("p", "Nenhum exercício corresponde à seleção.", "empty-state"));
   };
 
-  for (const item of [mode, q, cat, difficult, pos, impact, equipment, jumps]) item.input.addEventListener("input", renderExercises);
+  for (const item of [mode, q, cat, difficult, pos, impact, equipment, jumps, prefs]) item.input.addEventListener("input", renderExercises);
   return { describe };
 })();

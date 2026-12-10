@@ -349,7 +349,7 @@ openExercise = function (exercise = null) {
 
   if (!exercise) return;
 
-  getExerciseMedia(exercise.id)
+  return getExerciseMedia(exercise.id)
     .then(media => {
       if (requestId !== mediaEditRequest) return;
       if (!exerciseDialog.open) return;
@@ -362,10 +362,12 @@ openExercise = function (exercise = null) {
       }
 
       showMediaFormPreview(media);
+      return true;
     })
     .catch(error => {
       console.error("Erro ao carregar mídia:", error);
       toast("Não foi possível carregar a demonstração.");
+      return false;
     });
 };
 

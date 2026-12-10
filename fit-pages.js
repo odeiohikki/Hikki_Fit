@@ -278,6 +278,22 @@
   const profileLinks = el("div", "", "fit-settings-list");
   profile.append(profileLinks);
   const identityTools = [...(identity?.querySelectorAll("button") || [])].filter(item => /Central de coleções|Molduras e personalização/.test(item.textContent));
+  function evolutionGallery() {
+    const levels = [1, 5, 10, 20, 35];
+    const level = calcularNivel().nivel;
+    const grid = el("div", "", "stats");
+    for (const [index, svg] of window.hikkiJourney.stages().entries()) {
+      const card = el("article", "", "card");
+      card.append(el("h3", "Nível " + levels[index]));
+      if (level >= levels[index]) {
+        const illustration = el("div");
+        illustration.innerHTML = svg; // Catalog art bundled with the app.
+        card.append(illustration);
+      } else card.append(el("p", "Bloqueado", "muted"));
+      grid.append(card);
+    }
+    Fit.dialog("Evoluções do mascote", grid);
+  }
   function profileMenu() {
     profileLinks.replaceChildren();
     if (identity) profileLinks.append(button("Minha identidade", "secondary-btn fit-setting", () => {
@@ -297,6 +313,7 @@
       const previousParent = mascot.parentElement;
       mascot.hidden = false;
       const modal = Fit.dialog("Universo Hikki", mascot, name.wrapper, scenario.wrapper, accessory.wrapper);
+      modal.append(button("Ver evoluções", "secondary-btn", evolutionGallery));
       modal.append(button("Salvar personalização", "primary-btn", () => {
         if (Fit.update(state => {
           state.profile.mascot = name.input.value.trim();
@@ -343,7 +360,24 @@
   profileMenu();
 
   if (legacyDev) {
-    legacyDev.append(button("Validar arquivo de backup", "secondary-btn", FitBackup.validateFile),
+    legacyDev.append(button("Simular treino", "secondary-btn", () => {
+      let sets = 0;
+      const progress = el("p", "0 de 3 séries de teste");
+      const advance = button("Concluir série simulada", "primary-btn", () => {
+        sets++;
+        progress.textContent = sets + " de 3 séries de teste";
+        advance.disabled = sets >= 3;
+      });
+      Fit.dialog("Treino simulado", progress, advance);
+    }), button("Simular Universo Hikki", "secondary-btn", () => {
+      const stages = window.hikkiJourney.stages();
+      const selector = Fit.selectField("Evolução simulada", stages.map((_, i) => [String(i), "Estágio " + (i + 1)]), "0");
+      const preview = el("div");
+      const show = () => { preview.innerHTML = stages[Number(selector.input.value)]; };
+      selector.input.onchange = show;
+      show();
+      Fit.dialog("Universo Hikki simulado", selector.wrapper, preview);
+    }), button("Validar arquivo de backup", "secondary-btn", FitBackup.validateFile),
       button("Testar ícone de cronômetro", "secondary-btn", () => void window.FitNotifications.scheduleTimer(Date.now() + 1500, "Teste de cronômetro")),
       button("Testar ícone de conquista", "secondary-btn", () => void window.FitNotifications.alert("trophy", "Teste de conquista")),
       button("Testar ícone de backup", "secondary-btn", () => void window.FitNotifications.alert("backup", "Teste de backup")),

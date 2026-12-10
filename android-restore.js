@@ -51,6 +51,7 @@ const AndroidRestore = (() => {
       await transact("readwrite", store => {
         // Aborting this transaction preserves both the previous media and the journal.
         if (Array.isArray(journal.media)) store.clear();
+        for (const id of journal.media?.delete || []) store.delete(id);
         for (const [id, media] of (Array.isArray(journal.media) ? journal.media : journal.media?.upsert || [])) {
           store.put(media, id);
         }
