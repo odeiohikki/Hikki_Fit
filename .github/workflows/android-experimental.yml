@@ -1,9 +1,10 @@
-name: Hikki Fit 2.0.1 Migration Safety
+name: Hikki Fit 3.0.0-rc.1
 on:
   push:
-    branches: [hikki-fit-2.0.1-migration-safety]
+    branches: [hikki-fit-3.0]
     paths:
       - 'package.json'
+      - 'package-lock.json'
       - 'capacitor.config.json'
       - 'native.js'
       - 'scripts/build-android.cjs'
@@ -21,7 +22,7 @@ permissions:
   contents: read
 jobs:
   apk:
-    if: github.ref == 'refs/heads/hikki-fit-2.0.1-migration-safety'
+    if: github.ref == 'refs/heads/hikki-fit-3.0'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -45,13 +46,15 @@ jobs:
             "$SDKMANAGER" --version
             "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
           fi
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: npx cap add android
       - name: Integrar extensoes Android
         run: |
           DIR=android/app/src/main/java/com/hikkistudio/fit/experimental
           cp android-src/HikkiBackup.java "$DIR/"
+          mkdir -p android/app/src/main/res/drawable
+          cp android-src/drawable/ic_notification_*.xml android/app/src/main/res/drawable/
           cat > "$DIR/MainActivity.java" <<'JAVA'
           package com.hikkistudio.fit.experimental;
           import android.os.Bundle;
@@ -104,10 +107,10 @@ jobs:
           p=Path("android/app/build.gradle")
           s=p.read_text()
           version_code = 1000 + int(os.environ["GITHUB_RUN_NUMBER"])
-          assert version_code > 1055
+          assert version_code > 1056
           s,n=re.subn(r"versionCode\s+\d+","versionCode "+str(version_code),s)
           assert n==1
-          s,n=re.subn(r'versionName\s+"[^"]+"','versionName "2.0.1"',s)
+          s,n=re.subn(r'versionName\s+"[^"]+"','versionName "3.0.0-rc.1"',s)
           assert n==1
           p.write_text(s)
           PY
@@ -135,12 +138,16 @@ jobs:
           set -euo pipefail
           TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           "$TOOLS/aapt" dump badging Hikki-Fit.apk > "$RUNNER_TEMP/hikki-badging.txt"
-          grep -F "package: name='com.hikkistudio.fit.experimental' versionCode='$((1000 + EXPECTED_VERSION_CODE))' versionName='2.0.1'" "$RUNNER_TEMP/hikki-badging.txt"
+          grep -F "package: name='com.hikkistudio.fit.experimental' versionCode='$((1000 + EXPECTED_VERSION_CODE))' versionName='3.0.0-rc.1'" "$RUNNER_TEMP/hikki-badging.txt"
+          "$TOOLS/aapt" dump resources Hikki-Fit.apk > "$RUNNER_TEMP/hikki-resources.txt"
+          for icon in workout timer trophy backup; do
+            grep -F "drawable/ic_notification_$icon" "$RUNNER_TEMP/hikki-resources.txt"
+          done
           sha256sum Hikki-Fit.apk
-          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in Hikki-Fit.apk -out Hikki-Fit-2.0.1.apk.cms .github/migration-safety-recipient.pem
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in Hikki-Fit.apk -out Hikki-Fit-3.0.0-rc.1.apk.cms .github/migration-safety-recipient.pem
       - uses: actions/upload-artifact@v4
         with:
-          name: hikki-fit-migration-safety-encrypted-${{ github.run_number }}
-          path: Hikki-Fit-2.0.1.apk.cms
+          name: hikki-fit-3-rc1-encrypted-${{ github.run_number }}
+          path: Hikki-Fit-3.0.0-rc.1.apk.cms
           if-no-files-found: error
           retention-days: 3
