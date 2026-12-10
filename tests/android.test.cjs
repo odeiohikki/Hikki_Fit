@@ -25,7 +25,7 @@ test('controle de tela nativo tem ativação e desativação',()=>{
  const java=fs.readFileSync('android-src/HikkiBackup.java','utf8');
  assert.match(java,/addFlags\(android\.view\.WindowManager\.LayoutParams\.FLAG_KEEP_SCREEN_ON\)/);
  assert.match(java,/clearFlags\(android\.view\.WindowManager\.LayoutParams\.FLAG_KEEP_SCREEN_ON\)/);
- assert.match(fs.readFileSync('native.js','utf8'),/setAwake\(\{enabled:!!session&&!document.hidden\}\)/);
+ assert.match(fs.readFileSync('native.js','utf8'),/setAwake\(\{enabled:!!session&&!document.hidden&&FitModel\.migrate\(localStorage\)\.settings\.awake\}\)/);
 });
 
 test('níveis e XP nos limites de progressão',()=>{

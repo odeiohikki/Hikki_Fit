@@ -1,0 +1,58 @@
+:root {
+  --accent-ink: #17111e;
+  --text: #faf4ff;
+  --muted: #d1c7df;
+}
+body.light { --accent-ink: #fff; }
+body:not(.light) {
+  --surface-alt: color-mix(in srgb, var(--surface), white 8%);
+  --border: color-mix(in srgb, var(--surface), white 20%);
+}
+.app { width: 100%; max-width: 660px; padding: max(14px, env(safe-area-inset-top)) 16px calc(88px + env(safe-area-inset-bottom)); }
+.topbar { margin-bottom: 20px; }
+.brand-icon, .icon-btn { width: 48px; height: 48px; }
+.brand h1 { font-size: 1.3rem; }
+.brand .eyebrow { font-size: .68rem; }
+.page > h2 { font-size: 1.55rem; margin: 0 0 16px; letter-spacing: -.02em; }
+.card, .exercise-card { border-radius: 18px; margin: 8px 0; padding: 14px; }
+.card h3, .exercise-card h3 { margin: 0 0 8px; font-size: 1.03rem; overflow-wrap: anywhere; }
+.card p, .exercise-card p { margin: 6px 0 9px; overflow-wrap: anywhere; }
+.primary-btn { color: var(--accent-ink); background: var(--accent); }
+.primary-btn, .secondary-btn, .danger-btn, .text-btn { min-height: 48px; padding: 9px 13px; }
+.bottom-nav { bottom: 0; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+.fit-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.fit-actions > button { margin: 0; }
+.fit-field { display: grid; gap: 5px; margin: 8px 0; font-size: .94rem; }
+.fit-field > input:not([type=checkbox]), .fit-field > textarea, .fit-field > select { min-width: 0; max-width: 100%; min-height: 48px; margin: 0; }
+.fit-field:has(input[type=checkbox]) { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; }
+.fit-field input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); }
+.fit-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.fit-week > button { padding: 4px; width: 100%; margin: 0; font-size: .77rem; }
+.fit-week > button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
+.fit-card-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fit-card-row > div { min-width: 0; }
+.fit-settings-list { display: grid; gap: 8px; margin: 12px 0; }
+.fit-setting { width: 100%; text-align: left; margin: 0; background: var(--surface); border: 1px solid var(--border); }
+.fit-dialog, #exerciseDialog { width: min(100%, 660px); max-width: 100%; max-height: 100%; height: 100%; margin: auto; padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); border-radius: 0; overflow: auto; }
+.fit-dialog > .dialog-header, #exerciseForm > .dialog-header { position: sticky; top: -16px; background: var(--surface); z-index: 1; padding: 8px 0; }
+.fit-dialog .dialog-header h2 { font-size: 1.25rem; }
+.fit-dialog .card { margin-bottom: 12px; }
+.fit-training-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.fit-training-controls .primary-btn { width: 100%; }
+.fit-training-controls > button { margin: 0; }
+.fit-session .timer-display { display: block; font-variant-numeric: tabular-nums; }
+.fit-media, .hikki-training-media-panel img, .hikki-training-media-panel video { max-width: 100%; max-height: 58vh; object-fit: contain; }
+#training .training-card .eyebrow, #training > .eyebrow { display: none; }
+#exercises > .eyebrow, #routine > .eyebrow, #profile > .eyebrow { display: none; }
+#todayButtons { display: grid; gap: 6px; }
+#todayButtons > button { margin: 0; }
+.fit-evolution .stats { gap: 8px; }
+.fit-evolution .stats .card { padding: 12px; }
+.fit-evolution h2 { font-size: 1.25rem; }
+#home [data-scenario=forest], .fit-dialog [data-scenario=forest] { background: #16392d; color: #fff; }
+#home [data-scenario=ocean], .fit-dialog [data-scenario=ocean] { background: #172e53; color: #fff; }
+[data-accessory]:not([data-accessory=""]) .turtle-wrap::after { content: attr(data-accessory); font-size: 1.6rem; color: #ffd47e; }
+details > summary { cursor: pointer; padding: 10px 0; min-height: 44px; }
+.fit-reduced-motion *, .fit-reduced-motion *::before, .fit-reduced-motion *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+[hidden] { display: none !important; }
+#home #reminderBanner { display: none !important; }

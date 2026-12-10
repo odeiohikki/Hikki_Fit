@@ -1,7 +1,7 @@
 const fs=require('node:fs');const path=require('node:path');
 const root=path.resolve(__dirname,'..'), out=path.join(root,'www');
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out);
-for(const name of ['index.html','style.css','script.js','media.js','final.js','icon.svg','native.js','journey.js','android-restore.js','android-start.js','fit-model.js'])fs.copyFileSync(path.join(root,name),path.join(out,name));
+for(const name of ['index.html','style.css','script.js','media.js','final.js','icon.svg','native.js','journey.js','android-restore.js','android-start.js','fit-model.js','fit-ui.js','fit-exercises.js','fit-routines.js','fit-training.js','fit-pages.js','fit-notifications.js','fit-packages.js','fit-backup.js','fit.css'])fs.copyFileSync(path.join(root,name),path.join(out,name));
 let html=fs.readFileSync(path.join(out,'index.html'),'utf8');
 const scripts = ['script.js', 'media.js', 'final.js', 'push.js'];
 for (const script of scripts) {
@@ -11,7 +11,7 @@ for (const script of scripts) {
 }
 if (!html.includes('<div class="app">')) throw Error('Contêiner Android ausente');
 html = html.replace(/<link[^>]+rel="manifest"[^>]*>/, '')
-  .replace('</head>', '<script src="fit-model.js" defer></script><script src="android-restore.js" defer></script><script src="android-start.js" defer></script></head>')
+  .replace('</head>', '<link rel="stylesheet" href="fit.css"><script src="fit-model.js" defer></script><script src="android-restore.js" defer></script><script src="android-start.js" defer></script></head>')
   .replace('<div class="app">', '<p id="android-recovery" role="status">Abrindo dados…</p><div class="app" inert>');
 fs.writeFileSync(path.join(out,'index.html'),html);
 let final=fs.readFileSync(path.join(out,'final.js'),'utf8');
@@ -23,6 +23,8 @@ final=final.replace('$id("exportBackup").onclick=async()=>{','async function exp
 .replace('  function decodeDataUrl(value){','  $id("exportBackup").onclick=()=>exportBackup(false);\n  const shareButton=document.createElement("button");shareButton.className="secondary-btn wide";shareButton.textContent="Compartilhar backup";shareButton.onclick=()=>exportBackup(true);$id("exportBackup").after(shareButton);\n  function decodeDataUrl(value){')
 .replace('card.after(installCard);','if(!window.Capacitor?.isNativePlatform?.())card.after(installCard);')
 .replace('if("serviceWorker" in navigator','if(!window.Capacitor?.isNativePlatform?.() && "serviceWorker" in navigator');
+
+final = final.replace("  function validV2(backup){", "  window.HikkiBackupCodec = { read: readAllMedia, decode: decodeDataUrl, validate: validV2 };\n  function validV2(backup){");
 
 const legacyMediaWriter = final.indexOf('  function writeMediaBatch(entries){');
 const importHandler = final.indexOf('  const originalBackupImport', legacyMediaWriter);

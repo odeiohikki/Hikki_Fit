@@ -16,7 +16,7 @@
  const allowed=(k,v)=>catalog[k].some(x=>x[0]===v)?v:catalog[k][0][0];
  function normalize(v){v=v||{};return {name:typeof v.name==="string"?v.name.slice(0,60):defaults.name,photo:typeof v.photo==="string"&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v.photo)&&v.photo.length<400000?v.photo:"",title:typeof v.title==="string"?v.title.slice(0,60):"",shell:["lilás","menta","estrela"].includes(v.shell)?v.shell:"lilás",frame:allowed("frame",v.frame),banner:allowed("banner",v.banner),color:allowed("color",v.color),insignia:allowed("insignia",v.insignia),measurements:Array.isArray(v.measurements)?v.measurements.filter(m=>m&&typeof m.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(m.date)&&["Peso (kg)","Cintura (cm)","Quadril (cm)","Braço (cm)","Peito (cm)","Coxa (cm)"].includes(m.kind)&&Number.isFinite(m.value)&&m.value>0&&m.value<=1000).slice(-10000):[],goal:Number.isInteger(v.goal)&&v.goal>=1&&v.goal<=7?v.goal:3};}
  let state=normalize(load(key,defaults));
- window.hikkiJourney={key,normalize,export:()=>({...state})};
+ window.hikkiJourney={key,normalize,apply:values=>commit(values),export:()=>({...state})};
  const card=(heading)=>{const n=el("section","","card journey-card");n.append(el("h3",heading));return n;};
  const profile=document.querySelector(".profile-card"), home=$("home");
  const settings=card("🐢 Minha identidade");

@@ -4,5 +4,10 @@
   "webDir": "www",
   "android": {
     "adjustMarginsForEdgeToEdge": "force"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_notification_workout"
+    }
   }
 }

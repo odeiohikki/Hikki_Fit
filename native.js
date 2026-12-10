@@ -4,7 +4,6 @@
  if(!cap?.isNativePlatform?.())return;
  const plugins=cap.Plugins, notifications=plugins.LocalNotifications;
  const profile=document.getElementById('profile');
- const badge=document.createElement('p');badge.className='muted small';badge.textContent='Android • 2.0.1';document.querySelector('.topbar').after(badge);
  const panel=document.createElement('section');panel.className='card';
  const heading=document.createElement('h3');heading.textContent='🔔 Notificações nativas — teste';panel.append(heading);
  const status=document.createElement('p');status.className='muted';status.setAttribute('role','status');status.textContent='Teste local, sem Firebase. Agende e feche normalmente o aplicativo.';panel.append(status);
@@ -15,7 +14,7 @@
  notifications.addListener('localNotificationReceived',n=>log('Recebida '+n.id));
  async function permission(){let p=await notifications.checkPermissions();if(p.display!=='granted')p=await notifications.requestPermissions();if(p.display!=='granted')throw Error('Permissão não concedida');}
  function button(label,action){const b=document.createElement('button');b.className='secondary-btn wide';b.textContent=label;b.onclick=async()=>{b.disabled=true;try{status.textContent=await action();}catch(e){status.textContent='Falha: '+e.message;}finally{b.disabled=false;}};panel.append(b);}
- async function schedule(delay,id){await permission();await ensureChannel();await notifications.cancel({notifications:[{id}]});await notifications.schedule({notifications:[{id,channelId,title:'Hikki Fit 💜',body:'🐢 Lembrete local experimental',schedule:{at:new Date(Date.now()+delay),allowWhileIdle:true}}]});log('Agendado '+id+' para '+new Date(Date.now()+delay).toISOString());return 'Teste agendado. O Android pode atrasar a entrega.';}
+ async function schedule(delay,id){await permission();await ensureChannel();await notifications.cancel({notifications:[{id}]});await notifications.schedule({notifications:[{id,channelId,smallIcon:'ic_notification_workout',title:'Hikki Fit 💜',body:'🐢 Lembrete local experimental',schedule:{at:new Date(Date.now()+delay),allowWhileIdle:true}}]});log('Agendado '+id+' para '+new Date(Date.now()+delay).toISOString());return 'Teste agendado. O Android pode atrasar a entrega.';}
  button('Solicitar permissão',async()=>{await permission();return 'Permissão concedida.';});
  button('Testar notificação agora',()=>schedule(2000,ids[0]));
  button('Agendar teste em 1 minuto',()=>schedule(60000,ids[1]));
@@ -25,7 +24,7 @@
  button('Diagnóstico',async()=>{const p=await notifications.checkPermissions();const e=await notifications.checkExactNotificationSetting();const pending=await notifications.getPending();return 'Notificações: '+p.display+' • Alarmes exatos: '+e.exact_alarm+' • Pendentes: '+pending.notifications.map(n=>n.id).join(', ')+' • '+(JSON.parse(localStorage.getItem('hikki_native_log')||'[]').slice(-5).join(' | '));});
  button('Cancelar notificações de teste',async()=>{await notifications.cancel({notifications:ids.map(id=>({id}))});log('Testes cancelados');return 'Testes cancelados.';});
  const about=document.createElement('section');about.className='card';
- const version=document.createElement('button');version.type='button';version.className='secondary-btn wide';version.textContent='Hikki Fit 2.0.1 • Hikki Studio';
+ const version=document.createElement('button');version.type='button';version.className='secondary-btn wide';version.textContent='Hikki Fit 3.0.0-rc.1 • Hikki Studio';
  const hint=document.createElement('p');hint.className='muted small';hint.setAttribute('aria-live','polite');
  const dev=document.createElement('section');dev.className='card';dev.id='developerMenu';
  const title=document.createElement('h3');title.textContent='🛠 Menu de desenvolvedor';
@@ -47,7 +46,7 @@
  function checkBackup(){const last=Number(localStorage.getItem('hikki_last_backup')||0);backupStatus.textContent=backupCheck.checked&&Date.now()-last>=30*86400000?'💾 Está na hora de guardar uma cópia dos seus dados.':'';}
  backupCheck.onchange=()=>{localStorage.setItem('hikki_backup_reminder',backupCheck.checked?'1':'0');checkBackup();};checkBackup();document.addEventListener('visibilitychange',checkBackup);
  let wakeLock=null,wakePending=false;
- async function syncWake(){try{await plugins.HikkiBackup.setAwake({enabled:!!session&&!document.hidden});return;}catch{}if(!session||document.hidden){if(wakeLock){const old=wakeLock;wakeLock=null;await old.release().catch(()=>{});}return;}if(wakeLock||wakePending||!navigator.wakeLock)return;wakePending=true;try{const lock=await navigator.wakeLock.request('screen');if(!session||document.hidden){await lock.release();return;}wakeLock=lock;lock.addEventListener('release',()=>{if(wakeLock===lock)wakeLock=null;});}catch{}finally{wakePending=false;}}
+ async function syncWake(){try{await plugins.HikkiBackup.setAwake({enabled:!!session&&!document.hidden&&FitModel.migrate(localStorage).settings.awake});return;}catch{}if(!session||document.hidden||!FitModel.migrate(localStorage).settings.awake){if(wakeLock){const old=wakeLock;wakeLock=null;await old.release().catch(()=>{});}return;}if(wakeLock||wakePending||!navigator.wakeLock)return;wakePending=true;try{const lock=await navigator.wakeLock.request('screen');if(!session||document.hidden||!FitModel.migrate(localStorage).settings.awake){await lock.release();return;}wakeLock=lock;lock.addEventListener('release',()=>{if(wakeLock===lock)wakeLock=null;});}catch{}finally{wakePending=false;}}
  const pageBeforeWake=showPage;showPage=function(page){pageBeforeWake(page);void syncWake();};document.addEventListener('visibilitychange',()=>void syncWake());
  const reminderIds=Array.from({length:7},(_,i)=>92000+i);
  const reminderSyncKey='hikki_native_reminder_config';
@@ -58,22 +57,21 @@
   await notifications.cancel({notifications:reminderIds.map(id=>({id}))});
   if(!reminders.enabled){localStorage.setItem(reminderSyncKey,reminderSignature());return;}
   const [hour,minute]=reminders.time.split(':').map(Number);
-  const list=reminders.days.map(day=>({id:92000+Number(day),channelId,title:'Hikki Fit 💜',body:'🐢 Seu treino, seu ritmo.',schedule:{on:{weekday:Number(day)+1,hour,minute},allowWhileIdle:true}}));
+  const list=reminders.days.map(day=>({id:92000+Number(day),channelId,smallIcon:'ic_notification_workout',title:'Hikki Fit 💜',body:'🐢 Seu treino, seu ritmo.',schedule:{on:{weekday:Number(day)+1,hour,minute},allowWhileIdle:true}}));
   if(list.length)await notifications.schedule({notifications:list});
   localStorage.setItem(reminderSyncKey,reminderSignature());
  }
- document.getElementById('saveReminder').addEventListener('click',()=>{setTimeout(()=>{reminderQueue=reminderQueue.catch(()=>{}).then(syncReminders).then(()=>{syncStatus.textContent='Lembretes nativos atualizados.';}).catch(e=>{syncStatus.textContent='Falha ao sincronizar: '+e.message;});},0);});
+ document.getElementById('saveReminder').addEventListener('click',()=>{setTimeout(()=>{if(window.FitNotifications){void window.FitNotifications.sync();return;}reminderQueue=reminderQueue.catch(()=>{}).then(syncReminders).then(()=>{syncStatus.textContent='Lembretes nativos atualizados.';}).catch(e=>{syncStatus.textContent='Falha ao sincronizar: '+e.message;});},0);});
 
  async function reconcileReminders(){
   if(localStorage.getItem(reminderSyncKey)===reminderSignature())return;
   if(reminders.enabled&&(await notifications.checkPermissions()).display!=='granted'){syncStatus.textContent='Permita notificações e salve os lembretes para ativá-los.';return;}
   reminderQueue=reminderQueue.catch(()=>{}).then(syncReminders);await reminderQueue;
  }
- void reconcileReminders().catch(e=>{syncStatus.textContent='Falha ao sincronizar: '+e.message;});
+
  // Existing browser reminder UI remains available for in-app reminders only.
  const old=document.getElementById('enableNotifications');if(old)old.hidden=true;
- window.hikkiNativeExport=async (value,share=false)=>{
- const name='hikki-fit-backup-v2-'+new Date().toISOString().slice(0,10)+'.json';
+ window.hikkiNativeExport=async (value,share=false,name='hikki-fit-backup-v2-'+new Date().toISOString().slice(0,10)+'.json')=>{
  const file=await plugins.Filesystem.writeFile({path:name,data:JSON.stringify(value),directory:'CACHE',encoding:'utf8'});
  if(!share){const result=await plugins.HikkiBackup.save({uri:file.uri,name});localStorage.setItem('hikki_last_backup',String(Date.now()));checkBackup();return result;}
  await plugins.Share.share({title:'Backup Hikki Fit',files:[file.uri],dialogTitle:'Salvar backup'});
