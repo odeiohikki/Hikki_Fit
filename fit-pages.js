@@ -273,7 +273,6 @@
   backupCard.remove();
 
   const identity = [...profile.querySelectorAll(".journey-card")].find(item => item.textContent.includes("Minha identidade"));
-  const measures = [...$("history").querySelectorAll(".journey-card")].find(item => item.textContent.includes("Diário de medidas"));
   const achievements = $("hikkiAchievements")?.closest(".card");
   const profileLinks = el("div", "", "fit-settings-list");
   profile.append(profileLinks);
@@ -303,8 +302,9 @@
       }));
     }));
     for (const item of identityTools) profileLinks.append(button(item.textContent, "secondary-btn fit-setting", () => item.click()));
+    profileLinks.append(button("Minha evolução", "secondary-btn fit-setting", FitMeasures.evolution));
+    if (!Fit.state.settings.hideMeasures) profileLinks.append(button("Peso e medidas", "secondary-btn fit-setting", FitMeasures.open));
     if (achievements) profileLinks.append(button("Conquistas", "secondary-btn fit-setting", () => place(achievements, "Conquistas")));
-    if (measures && !Fit.state.settings.hideMeasures) profileLinks.append(button("Peso e medidas", "secondary-btn fit-setting", () => place(measures, "Peso e medidas")));
     profileLinks.append(button("Universo Hikki", "secondary-btn fit-setting", () => {
       if (!mascot) return;
       const name = Fit.inputField("Nome do mascote", "text", Fit.state.profile.mascot, { maxlength: 40 });
@@ -356,7 +356,6 @@
   }
   identity?.remove();
   achievements?.remove();
-  measures?.remove();
   profileMenu();
 
   if (legacyDev) {
@@ -389,7 +388,7 @@
   // Keep dynamically rendered legacy controls attached, even when their new page is closed.
   const parking = el("div");
   parking.hidden = true;
-  parking.append(...[remindersCard, backupCard, nativeAbout, identity, achievements, measures].filter(Boolean));
+  parking.append(...[remindersCard, backupCard, nativeAbout, identity, achievements].filter(Boolean));
   document.body.append(parking);
   themeNow();
   renderHome();

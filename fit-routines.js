@@ -2,6 +2,33 @@
 
 const FitRoutine = (() => {
   let day = new Date().getDay();
+  const section = $("routine");
+  const toolbar = el("div", "", "fit-routine-toolbar");
+  const routineSelect = Fit.selectField("Rotina ativa", []);
+  const create = $("addWorkoutBtn");
+  create.textContent = "+";
+  create.setAttribute("aria-label", "Criar treino");
+  create.title = "Criar treino";
+  const menuButton = button("⋯", "secondary-btn", () => {
+    const modal = Fit.dialog("Opções da rotina");
+    modal.append(button("Gerenciar rotinas", "secondary-btn fit-setting", () => { modal.close(); manage(); }),
+      button("Importar .hikkifit", "secondary-btn fit-setting", () => { modal.close(); window.FitPackageActions.openImport(); }),
+      button("Exportar rotina", "secondary-btn fit-setting", () => { modal.close(); void window.FitPackageActions.exportCurrent(); }));
+  });
+  menuButton.setAttribute("aria-label", "Opções da rotina");
+  for (const child of [...section.children]) {
+    if (child.matches(".eyebrow, p, h3")) child.remove();
+  }
+  section.querySelector("h2").textContent = "Rotina";
+  toolbar.append(routineSelect.wrapper, create, menuButton);
+  $("weekOverview").before(toolbar);
+  routineSelect.input.onchange = () => {
+    if (Fit.update(state => { state.activeRoutine = routineSelect.input.value; })) {
+      renderWorkouts();
+      renderHome();
+      window.FitNotifications?.sync();
+    }
+  };
 
   function scheduled(workout, date) {
     const moves = Fit.workout(workout.id).moves || {};
@@ -13,6 +40,15 @@ const FitRoutine = (() => {
     DAYS.forEach((label, index) => {
       const control = button(label, "secondary-btn", () => onSelect(index));
       control.setAttribute("aria-pressed", String(index === selected));
+      const date = dayDate(index);
+      const planned = Fit.visibleWorkouts().filter(workout => scheduled(workout, date));
+      const completed = planned.length && planned.every(workout => history.some(item =>
+        item.workoutId === workout.id && !item.partial && dateKey(new Date(item.completedAt)) === dateKey(date)));
+      const rest = Fit.active()?.restDays.includes(index);
+      const status = completed ? "Concluído" : planned.length ? "Com treino" : rest ? "Descanso" : "Sem treino";
+      control.dataset.status = completed ? "complete" : planned.length ? "planned" : rest ? "rest" : "empty";
+      control.setAttribute("aria-label", label + " · " + status);
+      control.append(el("span", "", "fit-week-dot"));
       row.append(control);
     });
     return row;
@@ -32,6 +68,7 @@ const FitRoutine = (() => {
     workouts = next;
     renderWorkouts();
     renderHome();
+    window.FitNotifications?.sync();
     return true;
   }
 
@@ -218,6 +255,7 @@ const FitRoutine = (() => {
           modal.close();
           renderWorkouts();
           renderHome();
+          window.FitNotifications?.sync();
         }
       })
     ));
@@ -247,12 +285,14 @@ const FitRoutine = (() => {
 
   renderWorkouts = function () {
     const date = dayDate(day);
+    routineSelect.input.replaceChildren(...Fit.state.routines.map(item => new Option(item.name, item.id)));
+    routineSelect.input.value = Fit.state.activeRoutine;
     $("weekOverview").replaceChildren(week(day, index => { day = index; renderWorkouts(); }));
     const active = Fit.visibleWorkouts();
     const selected = active.filter(item => scheduled(item, date));
     const rest = Fit.active()?.restDays.includes(day);
     const list = $("workoutList");
-    list.replaceChildren(el("h3", Fit.active()?.name || "Rotina"));
+    list.replaceChildren();
     if (!selected.length) list.append(el("p", rest ? "Descanso planejado" : "Sem treino planejado para este dia.", "muted"));
     list.append(...selected.map(item => renderCard(item, date)));
     const others = active.filter(item => !selected.includes(item));
@@ -268,6 +308,5 @@ const FitRoutine = (() => {
       list.append(details);
     }
   };
-  $("addWorkoutBtn").after(button("Gerenciar rotinas", "secondary-btn", manage));
   return { scheduled, week, renderCard, selectDay(index) { day = index; showPage("routine"); } };
 })();

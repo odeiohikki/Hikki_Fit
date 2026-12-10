@@ -87,6 +87,19 @@ const FitModel = (() => {
     };
   }
 
-  return { key, themes, initial, migrate, workoutMeta, buildItems, estimate, nextSet };
+  function measurePoints(items) {
+    const values = items.map(item => item.value);
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    const times = items.map(item => Date.parse(item.date + "T00:00:00Z"));
+    const span = times.at(-1) - times[0];
+    const coordinates = items.map((item, index) => [
+      49 + 256 * (span ? (times[index] - times[0]) / span : index / Math.max(1, items.length - 1)),
+      high === low ? 70 : 115 - 90 * (item.value - low) / (high - low)
+    ]);
+    return { low, high, coordinates };
+  }
+
+  return { key, themes, initial, migrate, workoutMeta, buildItems, estimate, nextSet, measurePoints };
 })();
 if (typeof module !== "undefined") module.exports = FitModel;

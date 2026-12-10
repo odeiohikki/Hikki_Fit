@@ -56,3 +56,22 @@ details > summary { cursor: pointer; padding: 10px 0; min-height: 44px; }
 .fit-reduced-motion *, .fit-reduced-motion *::before, .fit-reduced-motion *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 [hidden] { display: none !important; }
 #home #reminderBanner { display: none !important; }
+/* A única grade da semana é dona das sete colunas. */
+#weekOverview { display: block; min-width: 0; }
+.fit-week { width: 100%; }
+.fit-week > button { min-width: 0; min-height: 44px; padding: 3px 0; white-space: nowrap; }
+.fit-week-dot { display: block; width: 5px; height: 5px; border-radius: 50%; margin: 4px auto 0; background: transparent; }
+.fit-week > [data-status=planned] .fit-week-dot { background: currentColor; opacity: .65; }
+.fit-week > [data-status=complete] .fit-week-dot { background: light-dark(#126245, #88d9af); }
+.fit-week > [data-status=rest] .fit-week-dot { border: 1px solid currentColor; }
+.fit-routine-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; align-items: end; gap: 8px; margin: 0 0 12px; }
+.fit-routine-toolbar > button, .fit-routine-toolbar > label { margin: 0; }
+.fit-routine-toolbar > button { padding: 0; font-size: 1.45rem; }
+#routine.page > h2 { margin-bottom: 8px; }
+#routine .exercise-card { padding: 10px 12px; margin: 6px 0; }
+#routine .exercise-card details > summary { padding: 6px 0; min-height: 36px; }
+#routine .exercise-card .fit-actions { margin-bottom: 0; }
+.fit-section-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.fit-section-heading h2 { margin: 0; }
+.fit-weight strong { font-size: clamp(1.6rem, 8vw, 2.5rem); }
+.fit-measure-chart { display: block; width: 100%; font-size: 11px; fill: var(--muted); }

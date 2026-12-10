@@ -217,5 +217,5 @@
   };
   const importButton = () => button("Importar .hikkifit", "secondary-btn", () => input.click());
   $("exerciseCount").before(Fit.actions(importButton(), button("Exportar exercícios", "secondary-btn", () => void exportPackage())), input);
-  $("weekOverview").before(Fit.actions(importButton(), button("Exportar rotina", "secondary-btn", () => void exportPackage(Fit.active()))));
+  window.FitPackageActions = { openImport: () => input.click(), exportCurrent: () => exportPackage(Fit.active()) };
 })();
