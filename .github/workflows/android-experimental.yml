@@ -1,7 +1,7 @@
-name: Hikki Fit 3.0.0-rc.1
+name: Hikki Fit 3.0.0-rc.2
 on:
   push:
-    branches: [hikki-fit-3.0]
+    branches: [hikki-fit-3.0-rc.2]
     paths:
       - 'package.json'
       - 'package-lock.json'
@@ -22,7 +22,7 @@ permissions:
   contents: read
 jobs:
   apk:
-    if: github.ref == 'refs/heads/hikki-fit-3.0'
+    if: github.ref == 'refs/heads/hikki-fit-3.0-rc.2'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -132,10 +132,10 @@ jobs:
           p=Path("android/app/build.gradle")
           s=p.read_text()
           version_code = 1000 + int(os.environ["GITHUB_RUN_NUMBER"])
-          assert version_code > 1056
+          assert version_code > 1057
           s,n=re.subn(r"versionCode\s+\d+","versionCode "+str(version_code),s)
           assert n==1
-          s,n=re.subn(r'versionName\s+"[^"]+"','versionName "3.0.0-rc.1"',s)
+          s,n=re.subn(r'versionName\s+"[^"]+"','versionName "3.0.0-rc.2"',s)
           assert n==1
           p.write_text(s)
           PY
@@ -163,16 +163,16 @@ jobs:
           set -euo pipefail
           TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           "$TOOLS/aapt" dump badging Hikki-Fit.apk > "$RUNNER_TEMP/hikki-badging.txt"
-          grep -F "package: name='com.hikkistudio.fit.experimental' versionCode='$((1000 + EXPECTED_VERSION_CODE))' versionName='3.0.0-rc.1'" "$RUNNER_TEMP/hikki-badging.txt"
+          grep -F "package: name='com.hikkistudio.fit.experimental' versionCode='$((1000 + EXPECTED_VERSION_CODE))' versionName='3.0.0-rc.2'" "$RUNNER_TEMP/hikki-badging.txt"
           "$TOOLS/aapt" dump resources Hikki-Fit.apk > "$RUNNER_TEMP/hikki-resources.txt"
           for icon in workout timer trophy backup; do
             grep -F "drawable/ic_notification_$icon" "$RUNNER_TEMP/hikki-resources.txt"
           done
           sha256sum Hikki-Fit.apk
-          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in Hikki-Fit.apk -out Hikki-Fit-3.0.0-rc.1.apk.cms .github/migration-safety-recipient.pem
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in Hikki-Fit.apk -out Hikki-Fit-3.0.0-rc.2.apk.cms .github/migration-safety-recipient.pem
       - uses: actions/upload-artifact@v4
         with:
-          name: hikki-fit-3-rc1-encrypted-${{ github.run_number }}
-          path: Hikki-Fit-3.0.0-rc.1.apk.cms
+          name: hikki-fit-3-rc2-encrypted-${{ github.run_number }}
+          path: Hikki-Fit-3.0.0-rc.2.apk.cms
           if-no-files-found: error
           retention-days: 3
